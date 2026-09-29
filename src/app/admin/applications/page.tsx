@@ -1,0 +1,73 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+
+export default function AdminApplicationsPage() {
+  const [apps, setApps] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/admin/applications')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) setApps(data);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <div className="p-8">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold">Applications</h1>
+        <Link 
+          href="/admin/applications/new"
+          className="bg-blue-600 text-white px-4 py-2 rounded shadow hover:bg-blue-700"
+        >
+          + New Application
+        </Link>
+      </div>
+
+      {loading ? (
+        <p>Loading...</p>
+      ) : (
+        <div className="bg-white shadow overflow-hidden sm:rounded-md border border-gray-200">
+          <ul className="divide-y divide-gray-200">
+            {apps.map((app) => (
+              <li key={app._id}>
+                <div className="px-4 py-4 sm:px-6 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-medium text-blue-600 truncate">{app.title}</h3>
+                    <p className="mt-1 flex items-center text-sm text-gray-500">
+                      Domain: {app.domainId?.name} | Status: {app.status}
+                    </p>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Ends: {new Date(app.endAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div className="flex space-x-2">
+                    <Link 
+                      href={`/admin/applications/${app._id}`}
+                      className="text-gray-600 hover:text-blue-600 border border-gray-300 px-3 py-1 rounded"
+                    >
+                      View
+                    </Link>
+                    <Link 
+                      href={`/admin/applications/${app._id}/review`}
+                      className="text-white bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded"
+                    >
+                      Review
+                    </Link>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {apps.length === 0 && (
+            <div className="p-4 text-gray-500 text-center">No applications found.</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

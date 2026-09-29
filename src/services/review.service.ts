@@ -1,0 +1,57 @@
+import dbConnect from '@/lib/db/mongoose';
+import { Submission } from '@/models/Submission';
+import { ReviewEvent } from '@/models/ReviewEvent';
+import { AuditLog } from '@/models/AuditLog';
+import { requireApplicationAccess, requireAuth } from '@/lib/auth/guards';
+import * as permissions from '@/lib/auth/permissions';
+import { ReviewStatus } from '@/types';
+
+export class ReviewService {
+  static async reviewSubmission(submissionId: string, newStatus: ReviewStatus) {
+    const { user, session } = await requireAuth();
+    await dbConnect();
+
+    const submission = await Submission.findById(submissionId);
+    if (!submission) throw new Error('Submission not found');
+
+    await permissions.requireApplicationAccess(user, session, submission.applicationId);
+
+    const oldStatus = submission.status;
+    const oldVersion = submission.reviewVersion;
+
+    const updated = await Submission.findOneAndUpdate(
+      { _id: submissionId, reviewVersion: oldVersion },
+      { 
+        $set: { 
+          status: newStatus,
+          reviewedBy: user._id || user.id,
+          reviewedAt: new Date(),
+        },
+        $inc: { reviewVersion: 1 }
+      },
+      { new: true }
+    );
+
+    if (!updated) {
+      throw new Error('REVIEW_CONFLICT');
+    }
+
+    await ReviewEvent.create({
+      submissionId: submission._id,
+      applicationId: submission.applicationId,
+      reviewerId: user._id || user.id,
+      previousStatus: oldStatus,
+      newStatus,
+    });
+
+    await AuditLog.create({
+      action: 'REVIEW_STATUS_CHANGED',
+      entityType: 'SUBMISSION',
+      entityId: submission._id,
+      actorId: user._id || user.id,
+      metadata: { previousStatus: oldStatus, newStatus }
+    });
+
+    return updated;
+  }
+}
