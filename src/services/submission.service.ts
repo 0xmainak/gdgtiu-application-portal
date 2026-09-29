@@ -31,7 +31,16 @@ export class SubmissionService {
     // Assuming answers contains 'selectedDomains' or we pass it explicitly. Let's pass it explicitly.
     // For now, if the app has multiple domains, the user should provide selectedDomainIds.
     const selectedDomainIds = Array.isArray(answers.selectedDomainIds) ? answers.selectedDomainIds as string[] : [];
-    
+
+    // Applicants may only pick from the domains this application is recruiting for
+    const allowedDomainIds = app.domainIds.map(id => id.toString());
+    if (selectedDomainIds.length === 0) {
+      throw new Error('Please select at least one domain.');
+    }
+    if (selectedDomainIds.some(id => !allowedDomainIds.includes(String(id)))) {
+      throw new Error('One or more selected domains are not part of this application.');
+    }
+
     let selectedCategoryIds: string[] = [];
     if (selectedDomainIds.length > 0) {
       const { Domain } = await import('@/models/Domain');
@@ -67,6 +76,10 @@ export class SubmissionService {
       }
       validatedAnswers[field.id] = val;
     }
+
+    // Don't rely solely on the unique index: it may not have been built on the collection
+    const existing = await Submission.exists({ applicationId: app._id, applicantId: user._id || user.id });
+    if (existing) throw new Error('ALREADY_SUBMITTED');
 
     try {
       const submission = await Submission.create({
