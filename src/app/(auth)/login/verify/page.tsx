@@ -79,7 +79,6 @@ function VerifyForm() {
 
   return (
     <AuthCard
-      eyebrow="Step 2 of 2"
       title="Check your inbox"
       description={
         <>
@@ -125,7 +124,7 @@ function VerifyForm() {
           </Alert>
         )}
 
-        <Button type="submit" disabled={loading || otp.length !== 6} className="h-11 w-full">
+        <Button type="submit" disabled={loading || otp.length !== 6} className="h-12 w-full bg-[#2452A2] hover:bg-[#1a3d7a] text-[#8ab4f8] hover:text-white rounded-[12px] text-[15px] font-bold tracking-wide transition-all duration-200 shadow-lg shadow-black/20">
           {loading ? (
             <>
               <Loader2 className="animate-spin" /> Verifying…

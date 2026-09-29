@@ -18,6 +18,8 @@ export async function requireAuth(): Promise<{ user: IUser; session: any }> {
         id: '000000000000000000000000',
         _id: '000000000000000000000000',
         email: session.email, 
+        name: 'Super Admin',
+        passoutYear: new Date().getFullYear(),
         role: 'superadmin',
         reportAdmin: true,
         onboardingCompleted: true

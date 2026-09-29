@@ -40,16 +40,36 @@ export default function MyApplicationsPage() {
   }, [user, router]);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 md:py-16">
+    <div className="relative min-h-[calc(100vh-64px)] bg-[#1E2028] overflow-hidden">
+      {/* Grid Pattern in corners */}
+      <div 
+        className="absolute top-0 left-0 w-1/3 h-1/2 opacity-20 pointer-events-none z-0"
+        style={{
+          backgroundImage: 'linear-gradient(#ea4335 1px, transparent 1px), linear-gradient(90deg, #ea4335 1px, transparent 1px)',
+          backgroundSize: '40px 40px',
+          maskImage: 'radial-gradient(ellipse at top left, black 30%, transparent 70%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at top left, black 30%, transparent 70%)'
+        }}
+      />
+      <div 
+        className="absolute bottom-0 right-0 w-1/3 h-1/2 opacity-20 pointer-events-none z-0"
+        style={{
+          backgroundImage: 'linear-gradient(#4285f4 1px, transparent 1px), linear-gradient(90deg, #4285f4 1px, transparent 1px)',
+          backgroundSize: '40px 40px',
+          maskImage: 'radial-gradient(ellipse at bottom right, black 30%, transparent 70%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at bottom right, black 30%, transparent 70%)'
+        }}
+      />
+      <div className="relative z-10 mx-auto max-w-4xl px-4 py-12 sm:px-6 md:py-16">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 font-mono text-xs tracking-wider text-primary uppercase">Dashboard</p>
           <h1 className="font-display text-4xl font-semibold tracking-tight">My applications</h1>
           {user?.name && <p className="mt-2 text-muted-foreground">Signed in as {user.name}</p>}
         </div>
-        <Button asChild variant="outline" className="h-10 px-4">
-          <Link href="/">
-            Browse open roles <ArrowRight />
+        <Button asChild variant="outline" className="h-10 px-4 border-white/10 hover:bg-white/5">
+          <Link href="/applications">
+            Browse open applications <ArrowRight />
           </Link>
         </Button>
       </div>
@@ -60,14 +80,14 @@ export default function MyApplicationsPage() {
           <Skeleton className="h-52 rounded-2xl" />
         </div>
       ) : submissions.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card/40 px-6 py-16 text-center">
+        <div className="rounded-[24px] border border-dashed border-white/10 bg-[#181a20]/60 px-6 py-16 text-center shadow-2xl">
           <Inbox className="mx-auto mb-4 size-10 text-muted-foreground" />
           <h2 className="font-display text-xl font-semibold">No applications yet</h2>
           <p className="mx-auto mt-2 max-w-sm text-muted-foreground">
-            When you apply to a team, you&apos;ll be able to follow its progress here.
+            When you apply to a domain, you&apos;ll be able to follow its progress here.
           </p>
-          <Button asChild className="mt-6 h-10 px-4">
-            <Link href="/#roles">See open roles</Link>
+          <Button asChild className="mt-6 h-12 px-8 bg-[#2452A2] hover:bg-[#1a3d7a] text-[#8ab4f8] hover:text-white rounded-[12px] text-[15px] font-bold tracking-wide transition-all duration-200 shadow-lg shadow-black/20">
+            <Link href="/applications">See open applications</Link>
           </Button>
         </div>
       ) : (
@@ -77,6 +97,7 @@ export default function MyApplicationsPage() {
           ))}
         </ul>
       )}
+      </div>
     </div>
   );
 }
@@ -92,7 +113,7 @@ function SubmissionCard({ sub }: { sub: Submission }) {
   ];
 
   return (
-    <li className="rounded-2xl border border-border bg-card/60 p-6 sm:p-7">
+    <li className="rounded-[24px] border border-white/5 bg-[#181a20] p-6 sm:p-7 shadow-2xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-semibold tracking-tight">
@@ -106,7 +127,7 @@ function SubmissionCard({ sub }: { sub: Submission }) {
       {sub.domainIds && sub.domainIds.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Teams applied for">
           {sub.domainIds.map((d) => (
-            <li key={d._id} className="rounded-md border border-border bg-background/60 px-2 py-0.5 text-xs">
+            <li key={d._id} className="rounded-md border border-white/10 bg-[#1c1e26] px-2 py-0.5 text-xs">
               {d.name}
             </li>
           ))}

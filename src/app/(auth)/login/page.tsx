@@ -48,11 +48,7 @@ function LoginForm() {
   };
 
   return (
-    <AuthCard
-      eyebrow="Core team recruitment"
-      title="Sign in to apply"
-      description="Enter your email and we'll send you a 6-digit code. No password needed."
-    >
+    <AuthCard title="Sign in to apply">
       <form className="space-y-5" onSubmit={handleLogin}>
         <div className="space-y-2">
           <Label htmlFor="email">Email address</Label>
@@ -78,7 +74,7 @@ function LoginForm() {
           </Alert>
         )}
 
-        <Button type="submit" disabled={loading || !email} className="h-11 w-full text-sm">
+        <Button type="submit" disabled={loading || !email} className="h-12 w-full bg-[#2452A2] hover:bg-[#1a3d7a] text-[#8ab4f8] hover:text-white rounded-[12px] text-[15px] font-bold tracking-wide transition-all duration-200 shadow-lg shadow-black/20">
           {loading ? (
             <>
               <Loader2 className="animate-spin" /> Sending code…

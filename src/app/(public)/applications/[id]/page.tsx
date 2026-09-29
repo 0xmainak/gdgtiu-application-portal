@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, CalendarClock, Check, CheckCircle2, Loader2, Lock, Sparkles } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronDown, Loader2, Lock, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useEffect, useMemo, useState } from 'react';
@@ -68,6 +68,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // Signed-out visitors go to login and come straight back here afterwards
   useEffect(() => {
@@ -204,37 +205,42 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
     app.status === 'PUBLISHED' && new Date(app.startAt).getTime() <= now && new Date(app.endAt).getTime() >= now;
   const deadline = deadlineLabel(app.endAt);
 
-  if (success) return <SuccessCard title={app.title} />;
+  if (success) return <PageWrapper><SuccessCard title={app.title} /></PageWrapper>;
 
   if (alreadyApplied) {
     return (
-      <StateCard
-        icon={<CheckCircle2 className="size-6 text-success" />}
-        title="You've already applied"
-        body={`Your application for ${app.title} is in. You can follow its progress from My applications.`}
-        primary={{ href: '/my-applications', label: 'View my application' }}
-      />
+      <PageWrapper>
+        <StateCard
+          icon={<CheckCircle2 className="size-6 text-success" />}
+          title="You've already applied"
+          body={`Your application for ${app.title} is in. You can follow its progress from My applications.`}
+          primary={{ href: '/my-applications', label: 'View my application' }}
+        />
+      </PageWrapper>
     );
   }
 
   if (!isOpen) {
     return (
-      <StateCard
-        icon={<CalendarClock className="size-6" />}
-        title="This application is closed"
-        body={`${app.title} is not accepting responses right now.`}
-      />
+      <PageWrapper>
+        <StateCard
+          icon={<CalendarClock className="size-6" />}
+          title="This application is closed"
+          body={`${app.title} is not accepting responses right now.`}
+        />
+      </PageWrapper>
     );
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-8 pb-32 sm:px-6 lg:pb-20">
-      <Link
-        href="/"
-        className="mb-8 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" /> All open roles
-      </Link>
+    <PageWrapper>
+      <div className="relative z-10 mx-auto max-w-6xl px-4 pt-8 pb-32 sm:px-6 lg:pb-20">
+        <Link
+          href="/applications"
+          className="mb-8 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-white"
+        >
+          <ArrowLeft className="size-4" /> All open applications
+        </Link>
 
       <header className="mb-10 max-w-3xl">
         <p className="mb-3 font-mono text-xs tracking-wider text-primary uppercase">Application</p>
@@ -257,67 +263,91 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
 
       <form onSubmit={handleSubmit} noValidate className="grid gap-8 lg:grid-cols-[1fr_320px] lg:items-start">
         <div className="space-y-8">
-          {/* Step 1: teams */}
-          <section id="domains" className="scroll-mt-24 rounded-2xl border border-border bg-card p-6 sm:p-8">
-            <SectionHeading step="01" title="Choose your teams" hint="Pick one or more. You can apply to several at once." />
-            <div className="mt-6 space-y-7">
-              {domainGroups.map((group) => (
-                <fieldset key={group.id}>
-                  <legend className="mb-3 flex w-full items-center gap-2 font-mono text-xs tracking-wider text-muted-foreground uppercase">
-                    {group.name}
-                    <span className="h-px flex-1 bg-border" aria-hidden />
-                  </legend>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {group.domains.map((domain) => {
-                      const selected = selectedDomainIds.includes(domain._id);
-                      return (
-                        <label
-                          key={domain._id}
-                          className={cn(
-                            'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
-                            'has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
-                            selected ? 'border-primary bg-primary/10' : 'border-border bg-background hover:border-primary/40',
-                          )}
-                        >
-                          <input
-                            type="checkbox"
-                            className="sr-only"
-                            checked={selected}
-                            onChange={() => toggleDomain(domain._id)}
-                          />
-                          <span
-                            className={cn(
-                              'flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors',
-                              selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
-                            )}
-                          >
-                            {selected ? (
-                              <Check className="size-4" strokeWidth={3} />
-                            ) : (
-                              <DomainIcon slug={domain.slug} className="size-4" />
-                            )}
-                          </span>
-                          <span>
-                            <span className="block font-display font-semibold">{domain.name}</span>
-                            {domain.description && (
-                              <span className="mt-1 block text-sm text-muted-foreground">{domain.description}</span>
-                            )}
-                          </span>
-                        </label>
-                      );
-                    })}
+          {/* Step 1: domains */}
+          <section id="domains" className="relative z-20 scroll-mt-24 rounded-[24px] border border-white/5 bg-[#181a20] p-6 sm:p-8 shadow-2xl">
+            <SectionHeading step="01" title="Choose your domain(s)" hint="Pick one or more. You can apply to several at once." />
+            <div className="mt-6 relative">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-[#1c1e26] p-4 text-left transition-colors hover:border-white/20 focus:outline-none focus-visible:ring-3 focus-visible:ring-primary/50"
+                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              >
+                <span className={selectedDomainIds.length > 0 ? "text-foreground font-medium" : "text-muted-foreground"}>
+                  {selectedDomainIds.length > 0 
+                    ? `${selectedDomainIds.length} domain(s) selected` 
+                    : "Select domain(s)..."}
+                </span>
+                <ChevronDown className={cn("size-5 text-muted-foreground transition-transform duration-200", isDropdownOpen && "rotate-180")} />
+              </button>
+
+              {isDropdownOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setIsDropdownOpen(false)} />
+                  <div className="absolute z-50 mt-2 w-full rounded-xl border border-white/10 bg-[#1c1e26] shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2">
+                    <div className="max-h-80 overflow-y-auto p-2 space-y-4 relative z-50">
+                    {domainGroups.map((group) => (
+                      <div key={group.id}>
+                        <p className="mb-2 px-2 font-mono text-[11px] font-bold tracking-widest text-muted-foreground uppercase flex items-center gap-2">
+                          {group.name}
+                          <span className="h-px flex-1 bg-border/50" aria-hidden />
+                        </p>
+                        <div className="grid gap-1">
+                          {group.domains.map((domain) => {
+                            const selected = selectedDomainIds.includes(domain._id);
+                            return (
+                              <label
+                                key={domain._id}
+                                className={cn(
+                                  "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 transition-colors",
+                                  "hover:bg-muted/80",
+                                  selected && "bg-primary/10 hover:bg-primary/15"
+                                )}
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="sr-only"
+                                  checked={selected}
+                                  onChange={() => toggleDomain(domain._id)}
+                                />
+                                <span
+                                  className={cn(
+                                    'flex size-6 shrink-0 items-center justify-center rounded-md transition-colors',
+                                    selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+                                  )}
+                                >
+                                  {selected ? (
+                                    <Check className="size-3" strokeWidth={3} />
+                                  ) : (
+                                    <DomainIcon slug={domain.slug} className="size-3" />
+                                  )}
+                                </span>
+                                <div>
+                                  <span className={cn("block text-sm font-semibold", selected ? "text-primary" : "text-foreground")}>
+                                    {domain.name}
+                                  </span>
+                                  {domain.description && (
+                                    <span className="block text-xs text-muted-foreground line-clamp-1">{domain.description}</span>
+                                  )}
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </fieldset>
-              ))}
+                  </div>
+                </>
+              )}
             </div>
             {showErrors && selectedDomainIds.length === 0 && (
-              <p className="mt-3 text-sm text-destructive">Select at least one team to continue.</p>
+              <p className="mt-3 text-sm text-destructive">Select at least one domain to continue.</p>
             )}
           </section>
 
           {/* Step 2: details */}
-          <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-            <SectionHeading step="02" title="Your details" hint="Fields marked * are required for the teams you picked." />
+          <section className="relative z-10 rounded-[24px] border border-white/5 bg-[#181a20] p-6 sm:p-8 shadow-2xl">
+            <SectionHeading step="02" title="Your details" hint="Fields marked * are required for the domain(s) you picked." />
             <div className="mt-6 space-y-6">
               {fields.map((field) => {
                 const required = isFieldRequired(field, selectedCategoryIds);
@@ -373,7 +403,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
         </div>
 
         {/* Summary: sticky sidebar on desktop, bottom bar on mobile */}
-        <aside className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 p-4 backdrop-blur-xl lg:sticky lg:top-24 lg:rounded-2xl lg:border lg:bg-card/60 lg:p-6">
+        <aside className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#1E2028]/95 p-4 backdrop-blur-xl lg:sticky lg:top-24 lg:rounded-[24px] lg:border lg:border-white/5 lg:bg-[#181a20]/80 lg:p-6 lg:shadow-2xl">
           <div className="mx-auto flex max-w-6xl items-center gap-4 lg:block">
             <div className="flex-1 lg:mb-6">
               <div className="mb-2 flex items-center justify-between text-sm">
@@ -396,7 +426,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
               <div className="mt-5 hidden lg:block">
                 <p className="mb-2 text-sm font-medium">Applying for</p>
                 {selectedDomainIds.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No teams selected yet</p>
+                  <p className="text-sm text-muted-foreground">No domain(s) selected yet</p>
                 ) : (
                   <ul className="flex flex-wrap gap-1.5">
                     {appData.allDomains
@@ -410,7 +440,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
                 )}
               </div>
             </div>
-            <Button type="submit" disabled={submitting} className="h-11 shrink-0 px-5 lg:w-full">
+            <Button type="submit" disabled={submitting} className="h-12 shrink-0 px-8 lg:w-full bg-[#2452A2] hover:bg-[#1a3d7a] text-[#8ab4f8] hover:text-white rounded-[12px] text-[15px] font-bold tracking-wide transition-all duration-200 shadow-lg shadow-black/20">
               {submitting ? (
                 <>
                   <Loader2 className="animate-spin" /> Submitting…
@@ -425,6 +455,34 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
           </p>
         </aside>
       </form>
+      </div>
+    </PageWrapper>
+  );
+}
+
+function PageWrapper({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative min-h-[calc(100vh-64px)] bg-[#1E2028] overflow-hidden">
+      {/* Grid Pattern in corners */}
+      <div 
+        className="absolute top-0 left-0 w-1/3 h-1/2 opacity-20 pointer-events-none z-0"
+        style={{
+          backgroundImage: 'linear-gradient(#ea4335 1px, transparent 1px), linear-gradient(90deg, #ea4335 1px, transparent 1px)',
+          backgroundSize: '40px 40px',
+          maskImage: 'radial-gradient(ellipse at top left, black 30%, transparent 70%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at top left, black 30%, transparent 70%)'
+        }}
+      />
+      <div 
+        className="absolute bottom-0 right-0 w-1/3 h-1/2 opacity-20 pointer-events-none z-0"
+        style={{
+          backgroundImage: 'linear-gradient(#4285f4 1px, transparent 1px), linear-gradient(90deg, #4285f4 1px, transparent 1px)',
+          backgroundSize: '40px 40px',
+          maskImage: 'radial-gradient(ellipse at bottom right, black 30%, transparent 70%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at bottom right, black 30%, transparent 70%)'
+        }}
+      />
+      {children}
     </div>
   );
 }
@@ -466,7 +524,7 @@ function StateCard({
           </Button>
         )}
         <Button asChild variant="outline" className="h-10 px-4">
-          <Link href="/">Browse open roles</Link>
+          <Link href="/applications">Browse open applications</Link>
         </Button>
       </div>
     </div>
