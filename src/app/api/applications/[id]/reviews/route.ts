@@ -23,7 +23,10 @@ export async function GET(request: Request, { params }: { params: { id: string }
       query.status = status;
     }
 
+    await import('@/models/Domain');
+    
     const submissions = await Submission.find(query)
+      .populate('domainIds')
       .sort({ submittedAt: sortOrder })
       .limit(50); // Pagination simplified for now
 

@@ -7,7 +7,7 @@ import { ApplicationField } from '@/types';
 import { Types } from 'mongoose';
 
 export class ApplicationService {
-  static async createApplication(title: string, description: string, domainId: string, startAt: Date, endAt: Date, fields: ApplicationField[]) {
+  static async createApplication(title: string, description: string, domainIds: string[], startAt: Date, endAt: Date, fields: ApplicationField[]) {
     const { user, session } = await requireAuth();
     if (session.role !== 'superadmin') throw new Error('Forbidden');
     
@@ -20,7 +20,8 @@ export class ApplicationService {
       title,
       slug,
       description,
-      domainId,
+      domainIds,
+      status: 'PUBLISHED',
       startAt,
       endAt,
       currentVersion: 1,
@@ -38,9 +39,17 @@ export class ApplicationService {
       action: 'APPLICATION_CREATED',
       entityType: 'APPLICATION',
       entityId: app._id,
-      metadata: { title, slug, domainId }
+      metadata: { title, slug, domainIds }
     });
 
+    return app;
+  }
+
+  static async updateApplicationStatus(id: string, status: string) {
+    const session = await requireSuperadmin();
+    await dbConnect();
+    const app = await Application.findByIdAndUpdate(id, { status }, { new: true });
+    if (!app) throw new Error('Application not found');
     return app;
   }
 
@@ -52,12 +61,12 @@ export class ApplicationService {
       status: 'PUBLISHED',
       startAt: { $lte: now },
       endAt: { $gte: now },
-    }).populate('domainId');
+    }).populate('domainIds');
   }
 
   static async getApplicationWithVersion(id: string) {
     await dbConnect();
-    const app = await Application.findById(id).populate('domainId');
+    const app = await Application.findById(id).populate('domainIds');
     if (!app) throw new Error('Application not found');
 
     const version = await ApplicationVersion.findOne({
@@ -66,5 +75,30 @@ export class ApplicationService {
     });
 
     return { app, version };
+  }
+
+  static async deleteApplication(id: string) {
+    const session = await requireSuperadmin();
+    await dbConnect();
+
+    const { Submission } = await import('@/models/Submission');
+    const hasSubmissions = await Submission.exists({ applicationId: id });
+    if (hasSubmissions) {
+      throw new Error('Cannot delete application because it already has submissions. Please archive it instead.');
+    }
+
+    const app = await Application.findByIdAndDelete(id);
+    if (!app) throw new Error('Application not found');
+
+    await ApplicationVersion.deleteMany({ applicationId: id });
+
+    await AuditLog.create({
+      action: 'APPLICATION_DELETED',
+      entityType: 'APPLICATION',
+      entityId: app._id,
+      metadata: { title: app.title }
+    });
+
+    return app;
   }
 }

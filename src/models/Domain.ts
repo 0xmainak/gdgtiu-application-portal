@@ -1,9 +1,10 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 
 export interface IDomain extends Document {
   name: string;
   slug: string;
   description?: string;
+  categoryId: Types.ObjectId;
   archived: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -14,6 +15,7 @@ const DomainSchema = new Schema<IDomain>(
     name: { type: String, required: true },
     slug: { type: String, required: true, unique: true },
     description: { type: String },
+    categoryId: { type: Schema.Types.ObjectId, ref: 'DomainCategory', required: true },
     archived: { type: Boolean, default: false },
   },
   { timestamps: true }

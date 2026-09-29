@@ -15,7 +15,8 @@ export async function requireAuth(): Promise<{ user: IUser; session: any }> {
     // However, returning a mock or handling it per-route is better.
     return { 
       user: { 
-        id: 'superadmin', 
+        id: '000000000000000000000000',
+        _id: '000000000000000000000000',
         email: session.email, 
         role: 'superadmin',
         reportAdmin: true,

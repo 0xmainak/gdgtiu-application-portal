@@ -6,18 +6,18 @@ import { AuditLog } from '@/models/AuditLog';
 import { requireSuperadmin } from '@/lib/auth/guards';
 
 export class DomainService {
-  static async createDomain(name: string, description?: string) {
+  static async createDomain(name: string, categoryId: string, description?: string) {
     const session = await requireSuperadmin();
     await dbConnect();
 
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const domain = await Domain.create({ name, slug, description });
+    const domain = await Domain.create({ name, slug, description, categoryId });
     
     await AuditLog.create({
       action: 'DOMAIN_CREATED',
       entityType: 'DOMAIN',
       entityId: domain._id,
-      metadata: { name, slug }
+      metadata: { name, slug, categoryId }
     });
     
     return domain;
@@ -97,5 +97,30 @@ export class DomainService {
 
     await DomainMembership.findOneAndDelete({ domainId, userId });
     return { success: true };
+  }
+
+  static async deleteDomain(id: string) {
+    const session = await requireSuperadmin();
+    await dbConnect();
+
+    const { Application } = await import('@/models/Application');
+    const inUse = await Application.exists({ domainIds: id });
+    if (inUse) {
+      throw new Error('Cannot delete domain because it is used in one or more applications.');
+    }
+
+    const domain = await Domain.findByIdAndDelete(id);
+    if (!domain) throw new Error('Domain not found');
+
+    await DomainMembership.deleteMany({ domainId: id });
+
+    await AuditLog.create({
+      action: 'DOMAIN_DELETED',
+      entityType: 'DOMAIN',
+      entityId: domain._id,
+      metadata: { name: domain.name }
+    });
+
+    return domain;
   }
 }

@@ -83,7 +83,7 @@ export default function Home() {
                 <div key={app._id} className="bg-white overflow-hidden shadow-sm border border-gray-100 rounded-lg">
                   <div className="px-4 py-5 sm:p-6">
                     <h3 className="text-lg leading-6 font-medium text-gray-900">{app.title}</h3>
-                    <p className="mt-1 max-w-2xl text-sm text-gray-500">{app.domainId?.name}</p>
+                    <p className="mt-1 max-w-2xl text-sm text-gray-500">For all available domains</p>
                     <p className="mt-4 text-sm text-gray-600 line-clamp-3">{app.description}</p>
                     
                     <div className="mt-6">

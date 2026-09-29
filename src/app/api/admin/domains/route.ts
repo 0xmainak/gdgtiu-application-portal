@@ -12,8 +12,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { name, description } = await request.json();
-    const domain = await DomainService.createDomain(name, description);
+    const { name, description, categoryId } = await request.json();
+    if (!categoryId) return NextResponse.json({ error: 'categoryId is required' }, { status: 400 });
+    const domain = await DomainService.createDomain(name, categoryId, description);
     return NextResponse.json(domain);
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 400 });

@@ -57,14 +57,14 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Review Applications</h1>
         <div className="flex gap-4">
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="border-gray-300 rounded shadow-sm p-2 bg-white">
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="border-gray-300 rounded shadow-sm p-2 bg-white text-gray-900">
             <option value="ALL">All Statuses</option>
             <option value="PENDING">Pending</option>
             <option value="SHORTLISTED">Shortlisted</option>
             <option value="REJECTED">Rejected</option>
             <option value="REVIEW_LATER">Review Later</option>
           </select>
-          <select value={direction} onChange={e => setDirection(e.target.value)} className="border-gray-300 rounded shadow-sm p-2 bg-white">
+          <select value={direction} onChange={e => setDirection(e.target.value)} className="border-gray-300 rounded shadow-sm p-2 bg-white text-gray-900">
             <option value="latest">Sort: Latest First</option>
             <option value="earliest">Sort: Earliest First</option>
           </select>
@@ -87,6 +87,11 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
                 <div>
                   <h2 className="text-xl font-bold">{sub.applicantSnapshot?.name}</h2>
                   <p className="text-gray-500">{sub.applicantSnapshot?.email} | Passout: {sub.applicantSnapshot?.passoutYear}</p>
+                  {sub.domainIds && sub.domainIds.length > 0 && (
+                    <p className="text-sm font-medium text-blue-600 mt-1">
+                      Applied Domains: {sub.domainIds.map((d: any) => d.name).join(', ')}
+                    </p>
+                  )}
                 </div>
                 <div className="text-sm text-gray-500 text-right">
                   <p>Submitted: {new Date(sub.submittedAt).toLocaleString()}</p>

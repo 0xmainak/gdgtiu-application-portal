@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/db/mongoose';
 import { Application } from '@/models/Application';
 import { DomainMembership } from '@/models/DomainMembership';
+import { Domain } from '@/models/Domain';
 import { requireAuth } from '@/lib/auth/guards';
 
 export async function GET() {
@@ -10,20 +11,19 @@ export async function GET() {
     await dbConnect();
 
     let apps;
+    await import('@/models/Domain');
+    await import('@/models/DomainCategory');
 
     if (session.role === 'superadmin' || user.reportAdmin) {
-      apps = await Application.find().populate('domainId').sort({ createdAt: -1 });
+      apps = await Application.find().populate('domainIds').sort({ createdAt: -1 });
     } else {
-      const memberships = await DomainMembership.find({ userId: user._id || user.id });
-      const domainIds = memberships.map(m => m.domainId);
-      
-      apps = await Application.find({ domainId: { $in: domainIds } })
-        .populate('domainId')
-        .sort({ createdAt: -1 });
+      // Domain leads should be able to see all applications because applications are now global
+      apps = await Application.find().populate('domainIds').sort({ createdAt: -1 });
     }
 
     return NextResponse.json(apps);
   } catch (error: any) {
+    console.error('Applications GET Error:', error);
     return NextResponse.json({ error: error.message }, { status: 403 });
   }
 }
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     const app = await ApplicationService.createApplication(
       body.title,
       body.description,
-      body.domainId,
+      body.domainIds,
       new Date(body.startAt),
       new Date(body.endAt),
       body.fields

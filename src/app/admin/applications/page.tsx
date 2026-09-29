@@ -7,14 +7,46 @@ export default function AdminApplicationsPage() {
   const [apps, setApps] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchApps = () => {
+    setLoading(true);
     fetch('/api/admin/applications')
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setApps(data);
       })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchApps();
   }, []);
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this application? Note: You cannot delete applications that already have submissions.')) return;
+    try {
+      const res = await fetch(`/api/admin/applications/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete');
+      fetchApps();
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleTogglePublish = async (id: string, currentStatus: string) => {
+    const newStatus = currentStatus === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
+    try {
+      const res = await fetch(`/api/admin/applications/${id}`, { 
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      fetchApps();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update status');
+    }
+  };
 
   return (
     <div className="p-8">
@@ -39,25 +71,38 @@ export default function AdminApplicationsPage() {
                   <div>
                     <h3 className="text-lg font-medium text-blue-600 truncate">{app.title}</h3>
                     <p className="mt-1 flex items-center text-sm text-gray-500">
-                      Domain: {app.domainId?.name} | Status: {app.status}
+                      Domains: All Available Domains | Status: {app.status}
                     </p>
                     <p className="mt-1 text-sm text-gray-500">
                       Ends: {new Date(app.endAt).toLocaleDateString()}
                     </p>
                   </div>
                   <div className="flex space-x-2">
-                    <Link 
-                      href={`/admin/applications/${app._id}`}
-                      className="text-gray-600 hover:text-blue-600 border border-gray-300 px-3 py-1 rounded"
+                    <button
+                      onClick={() => handleTogglePublish(app._id, app.status)}
+                      className={`px-3 py-1 rounded text-sm text-white ${app.status === 'PUBLISHED' ? 'bg-orange-500 hover:bg-orange-600' : 'bg-green-600 hover:bg-green-700'}`}
                     >
-                      View
+                      {app.status === 'PUBLISHED' ? 'Unpublish' : 'Publish'}
+                    </button>
+                    <Link 
+                      href={`/applications/${app._id}`}
+                      target="_blank"
+                      className="text-gray-600 hover:text-blue-600 border border-gray-300 px-3 py-1 rounded text-sm"
+                    >
+                      View Form
                     </Link>
                     <Link 
                       href={`/admin/applications/${app._id}/review`}
-                      className="text-white bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded"
+                      className="text-white bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded text-sm"
                     >
                       Review
                     </Link>
+                    <button
+                      onClick={() => handleDelete(app._id)}
+                      className="text-white bg-red-600 hover:bg-red-700 px-3 py-1 rounded text-sm"
+                    >
+                      Delete
+                    </button>
                   </div>
                 </div>
               </li>

@@ -26,12 +26,22 @@ export async function requireApplicationAccess(user: IUser, session: any, applic
   if (user.reportAdmin) return true;
 
   await dbConnect();
-  const app = await Application.findById(applicationId).select('domainId');
+  const app = await Application.findById(applicationId).select('domainIds');
   if (!app) {
     throw new Error('Application Not Found');
   }
 
-  return requireDomainAccess(user, session, app.domainId);
+  const hasAccess = await Promise.all(
+    app.domainIds.map((domainId: Types.ObjectId) => 
+      requireDomainAccess(user, session, domainId).catch(() => false)
+    )
+  );
+
+  if (!hasAccess.some(access => access)) {
+    throw new Error('Forbidden: Unauthorized Domain');
+  }
+
+  return true;
 }
 
 export async function requireReviewer(user: IUser, session: any): Promise<boolean> {

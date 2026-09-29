@@ -26,10 +26,38 @@ export class SubmissionService {
 
     // Validation
     const validatedAnswers: Record<string, unknown> = {};
+    
+    // Fetch domains the user is applying for to get their categories
+    // Assuming answers contains 'selectedDomains' or we pass it explicitly. Let's pass it explicitly.
+    // For now, if the app has multiple domains, the user should provide selectedDomainIds.
+    const selectedDomainIds = Array.isArray(answers.selectedDomainIds) ? answers.selectedDomainIds as string[] : [];
+    
+    let selectedCategoryIds: string[] = [];
+    if (selectedDomainIds.length > 0) {
+      const { Domain } = await import('@/models/Domain');
+      const domains = await Domain.find({ _id: { $in: selectedDomainIds } });
+      selectedCategoryIds = domains.map(d => d.categoryId?.toString()).filter(Boolean);
+    }
+
     for (const field of version.fields as ApplicationField[]) {
       const val = answers[field.id];
-      if (field.required && (val === undefined || val === null || val === '')) {
-        throw new Error(`Field ${field.label} is required`);
+      
+      let isRequired = field.required; // default backward compatibility
+      if (field.requiredType === 'ALL') {
+        isRequired = true;
+      } else if (field.requiredType === 'CATEGORY') {
+        if (field.requiredCategoryIds && field.requiredCategoryIds.length > 0) {
+          const overlap = field.requiredCategoryIds.some(catId => selectedCategoryIds.includes(catId.toString()));
+          isRequired = overlap;
+        } else {
+          isRequired = false;
+        }
+      } else if (field.requiredType === 'OPTIONAL') {
+        isRequired = false;
+      }
+
+      if (isRequired && (val === undefined || val === null || val === '')) {
+        throw new Error(`Field ${field.label} is required based on your selected domains.`);
       }
       
       if (val !== undefined && val !== null && val !== '') {
@@ -45,6 +73,7 @@ export class SubmissionService {
         applicationId: app._id,
         applicationVersion: app.currentVersion,
         applicantId: user._id || user.id,
+        domainIds: selectedDomainIds,
         applicantSnapshot: {
           name: user.name,
           email: user.email,
@@ -59,7 +88,7 @@ export class SubmissionService {
         entityType: 'SUBMISSION',
         entityId: submission._id,
         actorId: user._id || user.id,
-        metadata: { applicationId: app._id }
+        metadata: { applicationId: app._id, domainIds: selectedDomainIds }
       });
 
       return submission;

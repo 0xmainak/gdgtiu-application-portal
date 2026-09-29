@@ -18,13 +18,17 @@ export class AuthService {
       return { success: true, debugOtp: otp };
     }
 
-    // In a real application, you'd render an email template
-    await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || 'no-reply@gdgtiu.tech',
+    const { data, error } = await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
       to: emailNormalized,
       subject: 'Your GDG TIU Login OTP',
       text: `Your OTP is: ${otp}. It will expire in 5 minutes.`,
     });
+
+    if (error) {
+      console.error('Resend error:', error);
+      throw new Error(`Failed to send email: ${error.message}`);
+    }
 
     return { success: true };
   }
