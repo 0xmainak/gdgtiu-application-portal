@@ -19,10 +19,27 @@ export class AuthService {
     }
 
     const { data, error } = await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
+      from: 'GDGocTIU <mail@gdgtiu.tech>',
       to: emailNormalized,
-      subject: 'Your GDG on campus TIU Login OTP',
-      text: `Your OTP is: ${otp}. It will expire in 5 minutes.`,
+      subject: 'Your GDG on Campus TIU Login OTP',
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; text-align: center; background-color: #ffffff;">
+          <h1 style="color: #4285F4; font-size: 28px; margin-bottom: 10px; font-weight: 700;">GDG on Campus TIU</h1>
+          <p style="color: #4b5563; font-size: 16px; line-height: 24px; margin-bottom: 32px;">
+            Please use the verification code below to securely sign in to your account.
+          </p>
+          <div style="background-color: #f3f4f6; border-radius: 12px; padding: 24px; margin-bottom: 32px; letter-spacing: 8px; font-size: 36px; font-weight: 800; color: #111827; display: inline-block;">
+            ${otp}
+          </div>
+          <p style="color: #6b7280; font-size: 14px; margin-bottom: 40px;">
+            This code will expire in 5 minutes. If you didn't request this, you can safely ignore this email.
+          </p>
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 0 0 32px 0;" />
+          <p style="color: #9ca3af; font-size: 12px; line-height: 18px;">
+            &copy; ${new Date().getFullYear()} GDG on Campus TIU.<br />
+          </p>
+        </div>
+      `,
     });
 
     if (error) {
