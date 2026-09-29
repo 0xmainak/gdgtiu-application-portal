@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/db/mongoose';
 import { Submission } from '@/models/Submission';
-import { requireApplicationAccess, requireAuth } from '@/lib/auth/guards';
+import { requireAuth } from '@/lib/auth/guards';
 import * as permissions from '@/lib/auth/permissions';
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const { user, session } = await requireAuth();

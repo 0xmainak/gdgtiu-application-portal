@@ -2,7 +2,7 @@ import dbConnect from '@/lib/db/mongoose';
 import { Submission } from '@/models/Submission';
 import { ReviewEvent } from '@/models/ReviewEvent';
 import { AuditLog } from '@/models/AuditLog';
-import { requireApplicationAccess, requireAuth } from '@/lib/auth/guards';
+import { requireAuth } from '@/lib/auth/guards';
 import * as permissions from '@/lib/auth/permissions';
 import { ReviewStatus } from '@/types';
 

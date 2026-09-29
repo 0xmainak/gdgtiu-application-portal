@@ -3,6 +3,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 export interface IUser extends Document {
   email: string;
   emailNormalized: string;
+  id?: string;
   name?: string;
   passoutYear?: number;
   onboardingCompleted: boolean;

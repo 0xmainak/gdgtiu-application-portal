@@ -3,7 +3,7 @@ import { ReviewService } from '@/services/review.service';
 import { rateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { getSession } from '@/lib/auth/session';
 
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await getSession();
     if (session) {
