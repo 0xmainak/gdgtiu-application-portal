@@ -2,6 +2,7 @@
 
 import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Image from 'next/image';
 
 function VerifyForm() {
   const [otp, setOtp] = useState('');
@@ -43,29 +44,30 @@ function VerifyForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-md space-y-8 rounded-xl bg-white p-8 shadow-md border border-gray-100">
-        <div className="text-center">
-          <h2 className="text-3xl font-bold tracking-tight text-gray-900">Enter OTP</h2>
-          <p className="mt-2 text-sm text-gray-600">Sent to {email}</p>
+    <div className="flex min-h-screen items-center justify-center bg-[#f8f9fa] p-4 font-sans">
+      <div className="w-full max-w-md space-y-8 rounded-2xl bg-white p-10 shadow-sm border border-[#dadce0]">
+        <div className="text-center flex flex-col items-center">
+          <Image src="/gdg.svg" alt="GDG Logo" width={56} height={56} className="mb-4" />
+          <h2 className="text-2xl font-medium tracking-tight text-[#202124]">Verify your identity</h2>
+          <p className="mt-2 text-sm text-[#5f6368]">Enter the OTP sent to <span className="font-medium text-[#202124]">{email}</span></p>
         </div>
         
         {debugOtp && (
-          <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded relative text-center" role="alert">
-            <strong className="font-bold">DEBUG MODE: </strong>
-            <span className="block sm:inline">Your OTP is <b>{debugOtp}</b></span>
+          <div className="bg-[#e8f0fe] border border-[#d2e3fc] text-[#1967d2] px-4 py-3 rounded-lg relative text-center text-sm" role="alert">
+            <strong className="font-medium">DEBUG MODE: </strong>
+            <span className="block sm:inline">Your OTP is <b className="font-bold tracking-widest">{debugOtp}</b></span>
           </div>
         )}
         <form className="mt-8 space-y-6" onSubmit={handleVerify}>
-          <div className="-space-y-px rounded-md shadow-sm">
+          <div className="rounded-md shadow-sm">
             <div>
-              <label htmlFor="otp" className="sr-only">OTP</label>
+              <label htmlFor="otp" className="block text-sm font-medium text-[#3c4043] mb-2 text-center">One-Time Password</label>
               <input
                 id="otp"
                 name="otp"
                 type="text"
                 required
-                className="relative block w-full rounded-md border-0 py-2.5 px-3 text-center text-2xl tracking-widest text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:z-10 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
+                className="relative block w-full rounded-md border-[#dadce0] py-3 px-4 text-center text-2xl tracking-[0.5em] text-[#202124] focus:z-10 focus:ring-1 focus:ring-[#1a73e8] focus:border-[#1a73e8] border sm:leading-6 transition-shadow outline-none font-mono"
                 placeholder="000000"
                 maxLength={6}
                 value={otp}
@@ -74,15 +76,19 @@ function VerifyForm() {
             </div>
           </div>
           
-          {error && <p className="text-red-500 text-sm text-center">{error}</p>}
+          {error && (
+            <div className="bg-[#fce8e6] text-[#c5221f] p-3 rounded-lg border border-[#fad2cf] text-sm text-center">
+              {error}
+            </div>
+          )}
 
-          <div>
+          <div className="pt-2">
             <button
               type="submit"
               disabled={loading || otp.length !== 6}
-              className="group relative flex w-full justify-center rounded-md bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
+              className="group relative flex w-full justify-center rounded-full bg-[#1a73e8] px-4 py-3 text-sm font-medium text-white hover:bg-[#1557b0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a73e8] disabled:opacity-50 transition-colors shadow-sm"
             >
-              {loading ? 'Verifying...' : 'Verify'}
+              {loading ? 'Verifying...' : 'Verify OTP'}
             </button>
           </div>
         </form>
@@ -93,7 +99,7 @@ function VerifyForm() {
 
 export default function VerifyPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-[#f8f9fa] flex items-center justify-center">Loading...</div>}>
       <VerifyForm />
     </Suspense>
   );

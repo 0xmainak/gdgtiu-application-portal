@@ -21,7 +21,7 @@ export class AuthService {
     const { data, error } = await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
       to: emailNormalized,
-      subject: 'Your GDG TIU Login OTP',
+      subject: 'Your GDG on campus TIU Login OTP',
       text: `Your OTP is: ${otp}. It will expire in 5 minutes.`,
     });
 

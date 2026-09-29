@@ -2,6 +2,7 @@
 
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 export default function ApplicationFormPage({ params }: { params: Promise<{ id: string }> }) {
   const unwrappedParams = use(params);
@@ -13,6 +14,7 @@ export default function ApplicationFormPage({ params }: { params: Promise<{ id: 
   const [success, setSuccess] = useState(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [selectedDomainIds, setSelectedDomainIds] = useState<string[]>([]);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [userProfile, setUserProfile] = useState<any>(null);
 
   useEffect(() => {
@@ -61,6 +63,12 @@ export default function ApplicationFormPage({ params }: { params: Promise<{ id: 
     setSubmitting(true);
     setError('');
 
+    if (selectedDomainIds.length === 0) {
+      setError('Please select at least one domain to apply for.');
+      setSubmitting(false);
+      return;
+    }
+
     try {
       const res = await fetch(`/api/applications/${unwrappedParams.id}/submit`, {
         method: 'POST',
@@ -97,82 +105,135 @@ export default function ApplicationFormPage({ params }: { params: Promise<{ id: 
   }
 
   return (
-    <div className="max-w-3xl mx-auto p-8 my-8 bg-white rounded-lg shadow-sm border border-gray-100">
-      <div className="border-b pb-6 mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">{appData.app.title}</h1>
-        <p className="mt-4 text-gray-600">{appData.app.description}</p>
-        <div className="mt-4 inline-block bg-yellow-50 text-yellow-800 text-xs px-2 py-1 rounded">
-          Deadline: {new Date(appData.app.endAt).toLocaleString()}
-        </div>
-      </div>
+    <div className="max-w-3xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
+      <Link href="/" className="inline-flex items-center text-sm font-medium text-[#1a73e8] hover:text-[#1557b0] mb-6 transition-colors">
+        <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        Back to roles
+      </Link>
 
-      {error && <div className="bg-red-50 text-red-500 p-4 rounded mb-6 border border-red-100">{error}</div>}
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="bg-blue-50 p-4 rounded border border-blue-100">
-          <label className="block text-sm font-medium text-gray-900 mb-2">
-            Select Domain(s) you are applying for <span className="text-red-500">*</span>
-          </label>
-          <div className="space-y-2">
-            {appData.allDomains?.map((domain: any) => (
-              <label key={domain._id} className="flex items-center">
-                <input
-                  type="checkbox"
-                  required={selectedDomainIds.length === 0}
-                  checked={selectedDomainIds.includes(domain._id)}
-                  onChange={(e) => {
-                    if (e.target.checked) setSelectedDomainIds([...selectedDomainIds, domain._id]);
-                    else setSelectedDomainIds(selectedDomainIds.filter(id => id !== domain._id));
-                  }}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                />
-                <span className="ml-2 text-sm text-gray-800">{domain.name}</span>
-              </label>
-            ))}
+      <div className="bg-white rounded-2xl shadow-sm border border-[#dadce0] overflow-hidden">
+        <div className="p-8 border-b border-[#dadce0] bg-[#f8f9fa]">
+          <h1 className="text-3xl font-medium text-[#202124] mb-3">{appData.app.title}</h1>
+          <p className="text-base text-[#5f6368] whitespace-pre-wrap">{appData.app.description}</p>
+          <div className="mt-6 flex items-center">
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-[#e8f0fe] text-[#1967d2]">
+              Deadline: {new Date(appData.app.endAt).toLocaleDateString()}
+            </span>
           </div>
         </div>
 
-        {appData.version.fields.map((field: any) => {
-          // Calculate if this field is required based on selected domains
-          let isRequired = field.required;
-          if (field.requiredType === 'ALL') isRequired = true;
-          else if (field.requiredType === 'OPTIONAL') isRequired = false;
-          else if (field.requiredType === 'CATEGORY') {
-            const selectedCategories = appData.allDomains
-              ?.filter((d: any) => selectedDomainIds.includes(d._id))
-              .map((d: any) => d.categoryId);
-            isRequired = field.requiredCategoryIds?.some((c: string) => selectedCategories?.includes(c)) || false;
-          }
+        {error && (
+          <div className="m-8 bg-[#fce8e6] text-[#c5221f] p-4 rounded-lg border border-[#fad2cf] flex items-start">
+            <svg className="w-5 h-5 mr-3 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+            </svg>
+            <span>{error}</span>
+          </div>
+        )}
 
-          return (
-            <div key={field.id} className="bg-gray-50 p-4 rounded border border-gray-100">
-              <label className="block text-sm font-medium text-gray-900 mb-1">
-                {field.label} {isRequired && <span className="text-red-500">*</span>}
-              </label>
-              {field.description && <p className="text-xs text-gray-500 mb-2">{field.description}</p>}
+        <form onSubmit={handleSubmit} className="p-8 space-y-8">
+          <div className="space-y-4">
+            <h3 className="text-lg font-medium text-[#202124]">Select Domain(s)</h3>
+            <p className="text-sm text-[#5f6368]">Choose the domains you are interested in applying for. <span className="text-[#d93025]">*</span></p>
+            
+            <div className="relative mt-4">
+              <button
+                type="button"
+                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                className="w-full flex items-center justify-between p-3 border border-[#dadce0] rounded-md bg-white text-left focus:outline-none focus:ring-1 focus:ring-[#1a73e8]"
+              >
+                <span className={selectedDomainIds.length === 0 ? "text-[#5f6368]" : "text-[#202124]"}>
+                  {selectedDomainIds.length === 0 
+                    ? "Select domains..." 
+                    : `${selectedDomainIds.length} domain(s) selected`}
+                </span>
+                <svg className={`w-5 h-5 text-gray-400 transform transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
               
-              <input
-                type={field.type === 'INTEGER' ? 'number' : field.type === 'EMAIL' ? 'email' : 'text'}
-                required={isRequired}
-                placeholder={field.placeholder || ''}
-                value={answers[field.id] || ''}
-                onChange={(e) => setAnswers({ ...answers, [field.id]: e.target.value })}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2.5 border bg-white"
-              />
+              {isDropdownOpen && (
+                <div className="absolute z-10 w-full mt-1 bg-white border border-[#dadce0] rounded-md shadow-lg max-h-60 overflow-y-auto">
+                  {appData.allDomains?.map((domain: any) => (
+                    <label 
+                      key={domain._id} 
+                      className="flex items-center p-3 hover:bg-[#f8f9fa] cursor-pointer border-b border-gray-100 last:border-b-0"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedDomainIds.includes(domain._id)}
+                        onChange={(e) => {
+                          if (e.target.checked) setSelectedDomainIds([...selectedDomainIds, domain._id]);
+                          else setSelectedDomainIds(selectedDomainIds.filter(id => id !== domain._id));
+                        }}
+                        className="h-4 w-4 text-[#1a73e8] border-gray-300 rounded focus:ring-[#1a73e8]"
+                      />
+                      <span className="ml-3 text-sm text-[#202124]">{domain.name}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
-          );
-        })}
+          </div>
 
-        <div className="pt-4 border-t">
-          <button 
-            type="submit" 
-            disabled={submitting} 
-            className="w-full bg-blue-600 text-white px-6 py-3 rounded shadow hover:bg-blue-700 disabled:opacity-50 text-lg font-medium"
-          >
-            {submitting ? 'Submitting...' : 'Submit Application'}
-          </button>
-        </div>
-      </form>
+          <hr className="border-[#dadce0]" />
+
+          <div className="space-y-6">
+            <h3 className="text-lg font-medium text-[#202124]">Application Details</h3>
+            
+            {appData.version.fields.map((field: any) => {
+              // Calculate if this field is required based on selected domains
+              let isRequired = field.required;
+              if (field.requiredType === 'ALL') isRequired = true;
+              else if (field.requiredType === 'OPTIONAL') isRequired = false;
+              else if (field.requiredType === 'CATEGORY') {
+                const selectedCategories = appData.allDomains
+                  ?.filter((d: any) => selectedDomainIds.includes(d._id))
+                  .map((d: any) => d.categoryId);
+                isRequired = field.requiredCategoryIds?.some((c: string) => selectedCategories?.includes(c)) || false;
+              }
+
+              return (
+                <div key={field.id} className="space-y-1">
+                  <label className="block text-sm font-medium text-[#3c4043]">
+                    {field.label} {isRequired && <span className="text-[#d93025]">*</span>}
+                  </label>
+                  {field.description && <p className="text-xs text-[#5f6368] mb-2">{field.description}</p>}
+                  
+                  <input
+                    type={field.type === 'INTEGER' ? 'number' : field.type === 'EMAIL' ? 'email' : 'text'}
+                    required={isRequired}
+                    placeholder={field.placeholder || ''}
+                    value={answers[field.id] || ''}
+                    onChange={(e) => setAnswers({ ...answers, [field.id]: e.target.value })}
+                    className="block w-full rounded-md border-[#dadce0] focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] outline-none p-3 border text-[#202124] transition-shadow placeholder-[#9aa0a6]"
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pt-6">
+            <button 
+              type="submit" 
+              disabled={submitting} 
+              className="w-full sm:w-auto inline-flex justify-center items-center px-8 py-3 border border-transparent text-base font-medium rounded-full shadow-sm text-white bg-[#1a73e8] hover:bg-[#1557b0] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1a73e8] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {submitting ? (
+                <>
+                  <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Submitting...
+                </>
+              ) : 'Submit Application'}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

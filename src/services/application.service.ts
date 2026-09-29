@@ -57,6 +57,9 @@ export class ApplicationService {
     await dbConnect();
     const now = new Date();
     
+    await import('@/models/Domain');
+    await import('@/models/DomainCategory');
+
     return await Application.find({
       status: 'PUBLISHED',
       startAt: { $lte: now },
@@ -66,6 +69,10 @@ export class ApplicationService {
 
   static async getApplicationWithVersion(id: string) {
     await dbConnect();
+    
+    await import('@/models/Domain');
+    await import('@/models/DomainCategory');
+
     const app = await Application.findById(id).populate('domainIds');
     if (!app) throw new Error('Application not found');
 

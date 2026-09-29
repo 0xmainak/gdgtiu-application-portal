@@ -7,22 +7,9 @@ import { useRouter } from 'next/navigation';
 export default function Home() {
   const [apps, setApps] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<any>(null);
-  const router = useRouter();
+  const [appliedAppIds, setAppliedAppIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then(res => {
-        if (res.ok) return res.json();
-        return null;
-      })
-      .then(data => {
-        if (data && data.user) {
-          setUser(data.user);
-        }
-      })
-      .catch(err => console.error('Error fetching user:', err));
-
     fetch('/api/applications/active')
       .then(res => res.json())
       .then(data => {
@@ -31,76 +18,109 @@ export default function Home() {
         }
       })
       .finally(() => setLoading(false));
+
+    fetch('/api/applications/my-applications')
+      .then(res => {
+        if (res.ok) return res.json();
+        return [];
+      })
+      .then(data => {
+        if (Array.isArray(data)) {
+          const applied = new Set<string>();
+          data.forEach(sub => {
+            if (sub.applicationId && sub.applicationId._id) {
+              applied.add(sub.applicationId._id);
+            } else if (sub.applicationId) {
+              applied.add(sub.applicationId);
+            }
+          });
+          setAppliedAppIds(applied);
+        }
+      })
+      .catch(() => {
+        // Ignore errors (e.g. if user is not logged in)
+      });
   }, []);
 
-  const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    setUser(null);
-    router.push('/login');
-  };
-
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 items-center">
-            <div className="flex-shrink-0 flex items-center">
-              <h1 className="text-xl font-bold text-gray-900">GDG TIU Portal</h1>
-            </div>
-            <div className="flex space-x-4 items-center">
-              {user ? (
-                <>
-                  <Link href="/my-applications" className="text-gray-600 hover:text-gray-900">
-                    My Applications
-                  </Link>
-                  <button onClick={handleLogout} className="text-gray-600 hover:text-gray-900">
-                    Logout
-                  </button>
-                </>
-              ) : (
-                <Link href="/login" className="text-gray-600 hover:text-gray-900">
-                  Login
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      </nav>
+    <main className="w-full">
+      {/* Hero Section */}
+      <div className="bg-white border-b border-[#dadce0] py-16 px-4 sm:px-6 lg:px-8 text-center">
+        <h1 className="text-4xl md:text-5xl font-medium text-[#202124] tracking-tight mb-4">
+          Join Google Developer Groups on campus TIU
+        </h1>
+        <p className="max-w-2xl mx-auto text-lg text-[#5f6368]">
+          Explore open positions and be part of a vibrant community of developers. Build your skills, network with peers, and create impactful projects.
+        </p>
+      </div>
 
-      <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div className="px-4 py-6 sm:px-0">
-          <h2 className="text-2xl font-bold mb-6">Active Recruitment Campaigns</h2>
-          
-          {loading ? (
-            <p>Loading applications...</p>
-          ) : apps.length === 0 ? (
-            <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-100 text-center">
-              <p className="text-gray-500">No active applications found right now. Please check back later.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {apps.map(app => (
-                <div key={app._id} className="bg-white overflow-hidden shadow-sm border border-gray-100 rounded-lg">
-                  <div className="px-4 py-5 sm:p-6">
-                    <h3 className="text-lg leading-6 font-medium text-gray-900">{app.title}</h3>
-                    <p className="mt-1 max-w-2xl text-sm text-gray-500">For all available domains</p>
-                    <p className="mt-4 text-sm text-gray-600 line-clamp-3">{app.description}</p>
+      <div className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between mb-8">
+          <h2 className="text-2xl font-medium text-[#202124]">Active Campaigns</h2>
+        </div>
+        
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#1a73e8]"></div>
+          </div>
+        ) : apps.length === 0 ? (
+          <div className="bg-white p-12 rounded-2xl shadow-sm border border-[#dadce0] text-center">
+            <svg className="mx-auto h-12 w-12 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <h3 className="mt-2 text-lg font-medium text-[#202124]">No active campaigns</h3>
+            <p className="mt-1 text-[#5f6368]">We are not actively recruiting right now. Please check back later!</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {apps.map(app => {
+              const hasApplied = appliedAppIds.has(app._id);
+              
+              return (
+                <div 
+                  key={app._id} 
+                  className="group flex flex-col bg-white overflow-hidden border border-[#dadce0] rounded-xl hover:shadow-md transition-shadow duration-200"
+                >
+                  <div className="p-6 flex-1 flex flex-col">
+                    <div className="flex items-center justify-between mb-4">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
+                        Open
+                      </span>
+                      <span className="text-xs text-[#5f6368]">
+                        Ends {new Date(app.endAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <h3 className="text-xl font-medium text-[#202124] mb-2 group-hover:text-[#1a73e8] transition-colors">
+                      {app.title}
+                    </h3>
+                    <p className="mt-2 text-[#5f6368] text-sm line-clamp-3 flex-1">
+                      {app.description}
+                    </p>
                     
-                    <div className="mt-6">
-                      <Link 
-                        href={`/applications/${app._id}`}
-                        className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700"
-                      >
-                        View Application
-                      </Link>
+                    <div className="mt-8 pt-4 border-t border-[#f1f3f4]">
+                      {hasApplied ? (
+                        <div className="w-full inline-flex justify-center items-center px-4 py-2 border border-[#dadce0] text-sm font-medium rounded-full text-[#5f6368] bg-[#f8f9fa] cursor-not-allowed">
+                          <svg className="w-4 h-4 mr-2 text-[#34A853]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                          </svg>
+                          Already Applied
+                        </div>
+                      ) : (
+                        <Link 
+                          href={`/applications/${app._id}`}
+                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-full shadow-sm text-white bg-[#1a73e8] hover:bg-[#1557b0] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1a73e8] transition-colors"
+                        >
+                          Apply Now
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </main>
-    </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </main>
   );
 }
