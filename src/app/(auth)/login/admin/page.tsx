@@ -1,7 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { Loader2, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { AuthCard } from '@/components/site/auth-frame';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { clearCurrentUser } from '@/hooks/use-current-user';
+import { readError } from '@/lib/client';
 
 export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
@@ -11,8 +20,8 @@ export default function AdminLoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
     setLoading(true);
+    setError('');
 
     try {
       const res = await fetch('/api/auth/admin/login', {
@@ -21,54 +30,50 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ password }),
       });
 
-      if (!res.ok) {
-        throw new Error(await res.text());
-      }
+      if (!res.ok) throw new Error(await readError(res, 'Login failed'));
 
+      clearCurrentUser();
       router.push('/admin');
     } catch (err: any) {
-      setError(err.message || 'Something went wrong');
-    } finally {
+      setError(err.message);
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-md space-y-8 rounded-xl bg-white p-8 shadow-md border border-gray-100">
-        <div className="text-center">
-          <h2 className="text-3xl font-bold tracking-tight text-gray-900">Admin Login</h2>
+    <AuthCard eyebrow="Restricted" title="Superadmin sign in" description="Enter the superadmin password to open the admin panel.">
+      <form onSubmit={handleLogin} className="space-y-5">
+        <div className="space-y-2">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="h-11 text-base md:text-sm"
+          />
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleLogin}>
-          <div className="-space-y-px rounded-md shadow-sm">
-            <div>
-              <label htmlFor="password" className="sr-only">Password</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                className="relative block w-full rounded-md border-0 py-2.5 px-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:z-10 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
-                placeholder="Superadmin Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-          </div>
-          
-          {error && <p className="text-red-500 text-sm">{error}</p>}
 
-          <div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative flex w-full justify-center rounded-md bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
-            >
-              {loading ? 'Authenticating...' : 'Login'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <Button type="submit" disabled={loading || !password} className="h-11 w-full">
+          {loading ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
+          {loading ? 'Signing in…' : 'Sign in'}
+        </Button>
+      </form>
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        Not an admin?{' '}
+        <Link href="/login" className="text-primary hover:underline">
+          Sign in with email
+        </Link>
+      </p>
+    </AuthCard>
   );
 }

@@ -1,14 +1,28 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { ArrowRight, Loader2 } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { AuthCard } from '@/components/site/auth-frame';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { clearCurrentUser } from '@/hooks/use-current-user';
+import { readError, safeNext } from '@/lib/client';
+import { cn } from '@/lib/utils';
 
-export default function OnboardingPage() {
+// Server accepts 2020–2035; offer the years a current student could plausibly graduate in
+const THIS_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: 6 }, (_, i) => THIS_YEAR - 1 + i).filter((y) => y >= 2020 && y <= 2035);
+
+function OnboardingForm() {
   const [name, setName] = useState('');
-  const [passoutYear, setPassoutYear] = useState('');
+  const [passoutYear, setPassoutYear] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
+  const next = safeNext(useSearchParams().get('next'));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,73 +33,87 @@ export default function OnboardingPage() {
       const res = await fetch('/api/onboarding', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, passoutYear }),
+        body: JSON.stringify({ name: name.trim(), passoutYear }),
       });
 
-      if (!res.ok) {
-        throw new Error(await res.text());
-      }
+      if (!res.ok) throw new Error(await readError(res));
 
-      router.push('/');
+      clearCurrentUser();
+      router.push(next ?? '/');
     } catch (err: any) {
-      setError(err.message || 'Something went wrong');
-    } finally {
+      setError(err.message);
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-md space-y-8 rounded-xl bg-white p-8 shadow-md border border-gray-100">
-        <div className="text-center">
-          <h2 className="text-3xl font-bold tracking-tight text-gray-900">Complete Profile</h2>
-          <p className="mt-2 text-sm text-gray-600">Please provide your details to continue</p>
+    <AuthCard
+      eyebrow="Almost there"
+      title="Tell us about you"
+      description="We'll use this to pre-fill your applications. You only do this once."
+    >
+      <form className="space-y-6" onSubmit={handleSubmit}>
+        <div className="space-y-2">
+          <Label htmlFor="name">Full name</Label>
+          <Input
+            id="name"
+            required
+            autoFocus
+            autoComplete="name"
+            placeholder="e.g. Priya Sharma"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="h-11 text-base md:text-sm"
+          />
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="space-y-4 rounded-md shadow-sm">
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700">Full Name</label>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                required
-                className="mt-1 relative block w-full rounded-md border-0 py-2.5 px-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:z-10 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
-                placeholder="John Doe"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="passoutYear" className="block text-sm font-medium text-gray-700">Passout Year</label>
-              <input
-                id="passoutYear"
-                name="passoutYear"
-                type="number"
-                required
-                min="2020"
-                max="2035"
-                className="mt-1 relative block w-full rounded-md border-0 py-2.5 px-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:z-10 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
-                placeholder="2026"
-                value={passoutYear}
-                onChange={(e) => setPassoutYear(e.target.value)}
-              />
-            </div>
-          </div>
-          
-          {error && <p className="text-red-500 text-sm">{error}</p>}
 
-          <div>
-            <button
-              type="submit"
-              disabled={loading || !name || !passoutYear}
-              className="group relative flex w-full justify-center rounded-md bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
-            >
-              {loading ? 'Saving...' : 'Continue'}
-            </button>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Passout year</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {YEARS.map((year) => (
+              <button
+                key={year}
+                type="button"
+                aria-pressed={passoutYear === year}
+                onClick={() => setPassoutYear(year)}
+                className={cn(
+                  'h-11 rounded-lg border border-input font-mono text-sm transition-colors dark:bg-input/30',
+                  'outline-none hover:border-primary/60 focus-visible:ring-3 focus-visible:ring-ring/50',
+                  passoutYear === year && 'border-primary bg-primary/15 text-primary dark:bg-primary/15',
+                )}
+              >
+                {year}
+              </button>
+            ))}
           </div>
-        </form>
-      </div>
-    </div>
+        </fieldset>
+
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <Button type="submit" disabled={loading || !name.trim() || !passoutYear} className="h-11 w-full">
+          {loading ? (
+            <>
+              <Loader2 className="animate-spin" /> Saving…
+            </>
+          ) : (
+            <>
+              Continue <ArrowRight />
+            </>
+          )}
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense>
+      <OnboardingForm />
+    </Suspense>
   );
 }

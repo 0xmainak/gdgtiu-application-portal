@@ -1,20 +1,38 @@
 'use client';
 
-import { useState, Suspense } from 'react';
+import { Loader2, RotateCw } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Image from 'next/image';
+import { Suspense, useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { AuthCard } from '@/components/site/auth-frame';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+import { clearCurrentUser } from '@/hooks/use-current-user';
+import { readError, safeNext } from '@/lib/client';
+
+const RESEND_COOLDOWN = 30;
 
 function VerifyForm() {
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const email = searchParams.get('email');
-  const debugOtp = searchParams.get('debugOtp');
+  const email = searchParams.get('email') ?? '';
+  const next = safeNext(searchParams.get('next'));
+  const [debugOtp, setDebugOtp] = useState(searchParams.get('debugOtp'));
 
-  const handleVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const verify = async (code: string) => {
+    if (loading) return;
     setError('');
     setLoading(true);
 
@@ -22,84 +40,120 @@ function VerifyForm() {
       const res = await fetch('/api/auth/otp/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp }),
+        body: JSON.stringify({ email, otp: code }),
       });
 
-      if (!res.ok) {
-        throw new Error(await res.text());
-      }
+      if (!res.ok) throw new Error(await readError(res));
 
       const data = await res.json();
-      
+      clearCurrentUser();
       if (!data.onboardingCompleted) {
-        router.push('/onboarding');
+        router.push(next ? `/onboarding?next=${encodeURIComponent(next)}` : '/onboarding');
       } else {
-        router.push('/admin/applications'); // Or '/' based on role
+        // The admin guard lets domain leads in and sends regular applicants back to "/"
+        router.push(next ?? '/admin/applications');
       }
     } catch (err: any) {
-      setError(err.message || 'Something went wrong');
-    } finally {
+      setError(err.message);
+      setOtp('');
       setLoading(false);
     }
   };
 
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f8f9fa] p-4 font-sans">
-      <div className="w-full max-w-md space-y-8 rounded-2xl bg-white p-10 shadow-sm border border-[#dadce0]">
-        <div className="text-center flex flex-col items-center">
-          <Image src="/gdg.svg" alt="GDG Logo" width={56} height={56} className="mb-4" />
-          <h2 className="text-2xl font-medium tracking-tight text-[#202124]">Verify your identity</h2>
-          <p className="mt-2 text-sm text-[#5f6368]">Enter the OTP sent to <span className="font-medium text-[#202124]">{email}</span></p>
-        </div>
-        
-        {debugOtp && (
-          <div className="bg-[#e8f0fe] border border-[#d2e3fc] text-[#1967d2] px-4 py-3 rounded-lg relative text-center text-sm" role="alert">
-            <strong className="font-medium">DEBUG MODE: </strong>
-            <span className="block sm:inline">Your OTP is <b className="font-bold tracking-widest">{debugOtp}</b></span>
-          </div>
-        )}
-        <form className="mt-8 space-y-6" onSubmit={handleVerify}>
-          <div className="rounded-md shadow-sm">
-            <div>
-              <label htmlFor="otp" className="block text-sm font-medium text-[#3c4043] mb-2 text-center">One-Time Password</label>
-              <input
-                id="otp"
-                name="otp"
-                type="text"
-                required
-                className="relative block w-full rounded-md border-[#dadce0] py-3 px-4 text-center text-2xl tracking-[0.5em] text-[#202124] focus:z-10 focus:ring-1 focus:ring-[#1a73e8] focus:border-[#1a73e8] border sm:leading-6 transition-shadow outline-none font-mono"
-                placeholder="000000"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
-              />
-            </div>
-          </div>
-          
-          {error && (
-            <div className="bg-[#fce8e6] text-[#c5221f] p-3 rounded-lg border border-[#fad2cf] text-sm text-center">
-              {error}
-            </div>
-          )}
+  const resend = async () => {
+    setError('');
+    const res = await fetch('/api/auth/otp/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    if (!res.ok) {
+      toast.error(await readError(res));
+      return;
+    }
+    const data = await res.json();
+    if (data.debugOtp) setDebugOtp(data.debugOtp);
+    setCooldown(RESEND_COOLDOWN);
+    toast.success('A new code is on its way');
+  };
 
-          <div className="pt-2">
-            <button
-              type="submit"
-              disabled={loading || otp.length !== 6}
-              className="group relative flex w-full justify-center rounded-full bg-[#1a73e8] px-4 py-3 text-sm font-medium text-white hover:bg-[#1557b0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a73e8] disabled:opacity-50 transition-colors shadow-sm"
-            >
-              {loading ? 'Verifying...' : 'Verify OTP'}
-            </button>
-          </div>
-        </form>
+  return (
+    <AuthCard
+      eyebrow="Step 2 of 2"
+      title="Check your inbox"
+      description={
+        <>
+          We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>
+        </>
+      }
+    >
+      {debugOtp && (
+        <div className="mb-6 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
+          <span className="font-mono text-xs uppercase">Debug mode</span> · Your code is{' '}
+          <b className="font-mono tracking-widest">{debugOtp}</b>
+        </div>
+      )}
+
+      <form
+        className="space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          verify(otp);
+        }}
+      >
+        <div className="flex justify-center">
+          <InputOTP
+            maxLength={6}
+            value={otp}
+            onChange={(v) => setOtp(v.replace(/\D/g, ''))}
+            onComplete={verify}
+            autoFocus
+            disabled={loading}
+            aria-label="One-time code"
+          >
+            <InputOTPGroup>
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <InputOTPSlot key={i} index={i} className="size-12 font-mono text-lg sm:size-13" />
+              ))}
+            </InputOTPGroup>
+          </InputOTP>
+        </div>
+
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <Button type="submit" disabled={loading || otp.length !== 6} className="h-11 w-full">
+          {loading ? (
+            <>
+              <Loader2 className="animate-spin" /> Verifying…
+            </>
+          ) : (
+            'Verify and continue'
+          )}
+        </Button>
+      </form>
+
+      <div className="mt-6 flex items-center justify-between text-sm">
+        <Link
+          href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}
+          className="text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Use a different email
+        </Link>
+        <Button variant="ghost" size="sm" onClick={resend} disabled={cooldown > 0} className="text-primary">
+          <RotateCw /> {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
+        </Button>
       </div>
-    </div>
+    </AuthCard>
   );
 }
 
 export default function VerifyPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#f8f9fa] flex items-center justify-center">Loading...</div>}>
+    <Suspense>
       <VerifyForm />
     </Suspense>
   );

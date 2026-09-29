@@ -1,14 +1,21 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Image from 'next/image';
+import { ArrowRight, Loader2, Mail } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { AuthCard } from '@/components/site/auth-frame';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { readError, safeNext } from '@/lib/client';
 
-export default function LoginPage() {
+function LoginForm() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
+  const next = safeNext(useSearchParams().get('next'));
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,73 +26,81 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: email.trim() }),
       });
 
-      if (!res.ok) {
-        throw new Error(await res.text());
-      }
+      if (!res.ok) throw new Error(await readError(res));
 
       const data = await res.json();
       if (data.redirect) {
         router.push(data.redirect);
-      } else {
-        let verifyUrl = `/login/verify?email=${encodeURIComponent(email)}`;
-        if (data.debugOtp) {
-          verifyUrl += `&debugOtp=${data.debugOtp}`;
-        }
-        router.push(verifyUrl);
+        return;
       }
+
+      const params = new URLSearchParams({ email: email.trim() });
+      if (data.debugOtp) params.set('debugOtp', data.debugOtp);
+      if (next) params.set('next', next);
+      router.push(`/login/verify?${params}`);
     } catch (err: any) {
-      setError(err.message || 'Something went wrong');
-    } finally {
+      setError(err.message);
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f8f9fa] p-4 font-sans">
-      <div className="w-full max-w-md space-y-8 rounded-2xl bg-white p-10 shadow-sm border border-[#dadce0]">
-        <div className="text-center flex flex-col items-center">
-          <Image src="/gdg.svg" alt="GDG Logo" width={56} height={56} className="mb-4" />
-          <h2 className="text-2xl font-medium tracking-tight text-[#202124]">GDG on campus TIU</h2>
-          <p className="mt-2 text-sm text-[#5f6368]">Core Member Recruitment Portal</p>
+    <AuthCard
+      eyebrow="Core team recruitment"
+      title="Sign in to apply"
+      description="Enter your email and we'll send you a 6-digit code. No password needed."
+    >
+      <form className="space-y-5" onSubmit={handleLogin}>
+        <div className="space-y-2">
+          <Label htmlFor="email">Email address</Label>
+          <div className="relative">
+            <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              required
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-11 pl-9 text-base md:text-sm"
+            />
+          </div>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleLogin}>
-          <div className="rounded-md shadow-sm">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-[#3c4043] mb-2">Email address</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                className="relative block w-full rounded-md border-[#dadce0] py-3 px-4 text-[#202124] focus:z-10 focus:ring-1 focus:ring-[#1a73e8] focus:border-[#1a73e8] border sm:text-sm transition-shadow placeholder-[#9aa0a6] outline-none"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-          </div>
-          
-          {error && (
-            <div className="bg-[#fce8e6] text-[#c5221f] p-3 rounded-lg border border-[#fad2cf] text-sm">
-              {error}
-            </div>
-          )}
 
-          <div className="pt-2">
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative flex w-full justify-center rounded-full bg-[#1a73e8] px-4 py-3 text-sm font-medium text-white hover:bg-[#1557b0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a73e8] disabled:opacity-50 transition-colors shadow-sm"
-            >
-              {loading ? 'Sending OTP...' : 'Continue with Email'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <Button type="submit" disabled={loading || !email} className="h-11 w-full text-sm">
+          {loading ? (
+            <>
+              <Loader2 className="animate-spin" /> Sending code…
+            </>
+          ) : (
+            <>
+              Continue <ArrowRight />
+            </>
+          )}
+        </Button>
+      </form>
+      <p className="mt-6 text-center text-xs text-muted-foreground">
+        New here? Signing in creates your account automatically.
+      </p>
+    </AuthCard>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
   );
 }

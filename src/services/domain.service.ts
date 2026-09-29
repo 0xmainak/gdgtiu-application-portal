@@ -23,6 +23,49 @@ export class DomainService {
     return domain;
   }
 
+  /**
+   * Public, read-only catalogue for the student site: categories with their domains, and for
+   * each domain the currently open applications recruiting for it.
+   * An open application with no domains selected recruits for every domain.
+   */
+  static async getPublicCatalog() {
+    await dbConnect();
+    const { DomainCategory } = await import('@/models/DomainCategory');
+    const { Application } = await import('@/models/Application');
+
+    const now = new Date();
+    const [categories, domains, openApps] = await Promise.all([
+      DomainCategory.find().select('name slug').lean(),
+      Domain.find({ archived: { $ne: true } }).select('name slug description categoryId').sort({ name: 1 }).lean(),
+      Application.find({ status: 'PUBLISHED', startAt: { $lte: now }, endAt: { $gte: now } })
+        .select('title endAt domainIds')
+        .lean(),
+    ]);
+
+    const openFor = (domainId: string) =>
+      openApps
+        .filter((a) => a.domainIds.length === 0 || a.domainIds.some((id) => id.toString() === domainId))
+        .map((a) => ({ _id: a._id.toString(), title: a.title, endAt: a.endAt }));
+
+    return categories
+      .map((c) => ({
+        _id: c._id.toString(),
+        name: c.name,
+        slug: c.slug,
+        domains: domains
+          .filter((d) => d.categoryId?.toString() === c._id.toString())
+          .map((d) => ({
+            _id: d._id.toString(),
+            name: d.name,
+            slug: d.slug,
+            description: d.description,
+            openApplications: openFor(d._id.toString()),
+          })),
+      }))
+      .filter((c) => c.domains.length > 0)
+      .sort((a, b) => b.domains.length - a.domains.length);
+  }
+
   static async getDomains() {
     await requireSuperadmin();
     await dbConnect();

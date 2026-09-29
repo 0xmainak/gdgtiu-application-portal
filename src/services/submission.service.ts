@@ -33,7 +33,11 @@ export class SubmissionService {
     const selectedDomainIds = Array.isArray(answers.selectedDomainIds) ? answers.selectedDomainIds as string[] : [];
 
     // Applicants may only pick from the domains this application is recruiting for
-    const allowedDomainIds = app.domainIds.map(id => id.toString());
+    // (an application with no domains selected is open to every non-archived domain)
+    const { Domain } = await import('@/models/Domain');
+    const allowedDomainIds = app.domainIds.length > 0
+      ? app.domainIds.map(id => id.toString())
+      : (await Domain.find({ archived: { $ne: true } }).select('_id')).map(d => d._id.toString());
     if (selectedDomainIds.length === 0) {
       throw new Error('Please select at least one domain.');
     }
@@ -43,7 +47,6 @@ export class SubmissionService {
 
     let selectedCategoryIds: string[] = [];
     if (selectedDomainIds.length > 0) {
-      const { Domain } = await import('@/models/Domain');
       const domains = await Domain.find({ _id: { $in: selectedDomainIds } });
       selectedCategoryIds = domains.map(d => d.categoryId?.toString()).filter(Boolean);
     }
@@ -117,6 +120,11 @@ export class SubmissionService {
     const { user } = await requireOnboarding();
     await dbConnect();
 
-    return await Submission.find({ applicantId: user._id || user.id }).populate('applicationId');
+    await import('@/models/Domain');
+    return await Submission.find({ applicantId: user._id || user.id })
+      .select('-fieldSnapshot -answers')
+      .populate('applicationId', 'title endAt')
+      .populate('domainIds', 'name')
+      .sort({ submittedAt: -1 });
   }
 }

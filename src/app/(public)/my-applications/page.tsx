@@ -1,73 +1,144 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { ArrowRight, Check, Inbox } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { getStatusMeta, StatusBadge } from '@/components/site/status-badge';
+import { useCurrentUser } from '@/hooks/use-current-user';
+import { formatDate } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+type Submission = {
+  _id: string;
+  status: string;
+  submittedAt: string;
+  reviewedAt?: string;
+  applicationId?: { _id: string; title: string } | null;
+  domainIds?: { _id: string; name: string }[];
+};
+
+// Where each status sits on the submitted → review → decision track
+const STAGE: Record<string, number> = { PENDING: 0, REVIEW_LATER: 1, SHORTLISTED: 2, REJECTED: 2 };
 
 export default function MyApplicationsPage() {
-  const [submissions, setSubmissions] = useState<any[]>([]);
+  const user = useCurrentUser();
+  const router = useRouter();
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (user === null) router.replace('/login?next=/my-applications');
+    if (!user) return;
     fetch('/api/applications/my-applications')
-      .then(res => res.json())
-      .then(data => {
-        if (Array.isArray(data)) setSubmissions(data);
-      })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => Array.isArray(data) && setSubmissions(data))
+      .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [user, router]);
 
   return (
-    <main className="max-w-4xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-3xl font-medium text-[#202124]">My Submissions</h1>
-        <Link 
-          href="/" 
-          className="text-sm font-medium text-[#1a73e8] hover:text-[#1557b0] bg-blue-50 hover:bg-blue-100 px-4 py-2 rounded-full transition-colors"
-        >
-          View open applications
-        </Link>
+    <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 md:py-16">
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="mb-2 font-mono text-xs tracking-wider text-primary uppercase">Dashboard</p>
+          <h1 className="font-display text-4xl font-semibold tracking-tight">My applications</h1>
+          {user?.name && <p className="mt-2 text-muted-foreground">Signed in as {user.name}</p>}
+        </div>
+        <Button asChild variant="outline" className="h-10 px-4">
+          <Link href="/">
+            Browse open roles <ArrowRight />
+          </Link>
+        </Button>
       </div>
-      
+
       {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#1a73e8]"></div>
+        <div className="space-y-4">
+          <Skeleton className="h-52 rounded-2xl" />
+          <Skeleton className="h-52 rounded-2xl" />
         </div>
       ) : submissions.length === 0 ? (
-        <div className="bg-white p-12 rounded-2xl shadow-sm border border-[#dadce0] text-center">
-          <svg className="mx-auto h-12 w-12 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-          <h3 className="mt-2 text-lg font-medium text-[#202124]">No applications found</h3>
-          <p className="mt-1 text-[#5f6368]">You haven't applied to any positions yet.</p>
+        <div className="rounded-2xl border border-dashed border-border bg-card/40 px-6 py-16 text-center">
+          <Inbox className="mx-auto mb-4 size-10 text-muted-foreground" />
+          <h2 className="font-display text-xl font-semibold">No applications yet</h2>
+          <p className="mx-auto mt-2 max-w-sm text-muted-foreground">
+            When you apply to a team, you&apos;ll be able to follow its progress here.
+          </p>
+          <Button asChild className="mt-6 h-10 px-4">
+            <Link href="/#roles">See open roles</Link>
+          </Button>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-[#dadce0] overflow-hidden">
-          <ul className="divide-y divide-[#dadce0]">
-            {submissions.map((sub) => (
-              <li key={sub._id} className="hover:bg-[#f8f9fa] transition-colors duration-150">
-                <div className="px-6 py-5 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-medium text-[#202124] mb-1">{sub.applicationId?.title}</h3>
-                    <p className="text-sm text-[#5f6368]">
-                      Submitted on {new Date(sub.submittedAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                  <div>
-                    <span className={`px-4 py-1.5 inline-flex text-xs font-medium rounded-full border
-                      ${sub.status === 'PENDING' ? 'bg-[#fef7e0] text-[#b06000] border-[#fce8b2]' : 
-                        sub.status === 'SHORTLISTED' ? 'bg-[#e6f4ea] text-[#137333] border-[#ceead6]' : 
-                        sub.status === 'REJECTED' ? 'bg-[#fce8e6] text-[#c5221f] border-[#fad2cf]' : 
-                        'bg-[#e8f0fe] text-[#1967d2] border-[#d2e3fc]'}`}
-                    >
-                      {sub.status === 'REVIEW_LATER' ? 'UNDER REVIEW' : sub.status}
-                    </span>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className="space-y-4">
+          {submissions.map((sub) => (
+            <SubmissionCard key={sub._id} sub={sub} />
+          ))}
+        </ul>
       )}
-    </main>
+    </div>
+  );
+}
+
+function SubmissionCard({ sub }: { sub: Submission }) {
+  const meta = getStatusMeta(sub.status);
+  const stage = STAGE[sub.status] ?? 0;
+  const rejected = sub.status === 'REJECTED';
+  const track = [
+    { label: 'Submitted', date: sub.submittedAt },
+    { label: 'In review', date: stage >= 1 ? sub.reviewedAt : undefined },
+    { label: rejected ? 'Not selected' : stage >= 2 ? 'Shortlisted' : 'Decision', date: stage >= 2 ? sub.reviewedAt : undefined },
+  ];
+
+  return (
+    <li className="rounded-2xl border border-border bg-card/60 p-6 sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-semibold tracking-tight">
+            {sub.applicationId?.title ?? 'Application no longer available'}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">Submitted {formatDate(sub.submittedAt)}</p>
+        </div>
+        <StatusBadge status={sub.status} />
+      </div>
+
+      {sub.domainIds && sub.domainIds.length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Teams applied for">
+          {sub.domainIds.map((d) => (
+            <li key={d._id} className="rounded-md border border-border bg-background/60 px-2 py-0.5 text-xs">
+              {d.name}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Progress track */}
+      <ol className="mt-7 grid grid-cols-3 gap-2" aria-label="Application progress">
+        {track.map((step, i) => {
+          const reached = i <= stage;
+          const isLast = i === track.length - 1;
+          return (
+            <li key={step.label} aria-current={i === stage ? 'step' : undefined}>
+              <div
+                className={cn(
+                  'mb-3 h-1 rounded-full',
+                  reached ? (isLast && rejected ? 'bg-destructive/70' : meta.dot) : 'bg-muted',
+                )}
+              />
+              <p className={cn('flex items-center gap-1 text-sm', reached ? 'font-medium' : 'text-muted-foreground')}>
+                {reached && !(isLast && rejected) && <Check className="size-3.5" />}
+                {step.label}
+              </p>
+              {step.date && reached && (
+                <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">{formatDate(step.date)}</p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
+      <p className="mt-6 rounded-lg bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{meta.description}</p>
+    </li>
   );
 }
