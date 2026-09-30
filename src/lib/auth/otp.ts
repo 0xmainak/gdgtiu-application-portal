@@ -2,8 +2,8 @@ import crypto from 'crypto';
 import redis from '@/lib/redis';
 
 export function generateOTP(): string {
-  // Generate 6-digit OTP
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  // 6-digit OTP from a CSPRNG (Math.random is predictable)
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
 export function hashOTP(otp: string): string {

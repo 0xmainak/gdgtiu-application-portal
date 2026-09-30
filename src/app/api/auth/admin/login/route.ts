@@ -1,8 +1,14 @@
 import { NextResponse } from 'next/server';
 import { AuthService } from '@/services/auth.service';
+import { rateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
   try {
+    // Brute-force protection for the single shared superadmin password
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+    const ok = await rateLimit(`ratelimit:admin-login:${ip}`, RATE_LIMITS.ADMIN_LOGIN.limit, RATE_LIMITS.ADMIN_LOGIN.window);
+    if (!ok) return NextResponse.json({ error: 'Too many attempts. Try again in 15 minutes.' }, { status: 429 });
+
     const { password } = await request.json();
     
     if (!password) {

@@ -22,6 +22,8 @@ export class AuthService {
       from: 'GDGocTIU <mail@gdgtiu.tech>',
       to: emailNormalized,
       subject: 'Your GDG on Campus TIU Login OTP',
+      // Plain-text alternative: HTML-only mail is a common spam signal
+      text: `Your GDG on Campus TIU verification code is ${otp}. It expires in 5 minutes. If you didn't request this, you can ignore this email.`,
       html: `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; text-align: center; background-color: #ffffff;">
           <h1 style="color: #4285F4; font-size: 28px; margin-bottom: 10px; font-weight: 700;">GDG on Campus TIU</h1>

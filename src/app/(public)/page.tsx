@@ -53,14 +53,20 @@ export default function Home() {
 
   const icons = useMemo(() => {
     const components = [AndroidLogo, GCPLogo, FigmaLogo, TFLogo, Sparkle];
+    // Deterministic pseudo-random values: Math.random() here gives the server and browser
+    // different layouts and causes a hydration mismatch
+    const rand = (i: number, salt: number) => {
+      const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    };
     return Array.from({ length: 25 }).map((_, i) => ({
       id: i,
       Component: components[i % components.length],
-      left: `${5 + Math.random() * 90}%`,
-      top: `${5 + Math.random() * 90}%`,
-      delay: `${Math.random() * 5}s`,
-      duration: `${10 + Math.random() * 15}s`,
-      size: Math.random() > 0.5 ? 24 : 16,
+      left: `${(5 + rand(i, 1) * 90).toFixed(2)}%`,
+      top: `${(5 + rand(i, 2) * 90).toFixed(2)}%`,
+      delay: `${(rand(i, 3) * 5).toFixed(2)}s`,
+      duration: `${(10 + rand(i, 4) * 15).toFixed(2)}s`,
+      size: rand(i, 5) > 0.5 ? 24 : 16,
     }));
   }, []);
 

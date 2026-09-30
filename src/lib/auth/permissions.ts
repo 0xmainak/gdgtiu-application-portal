@@ -31,6 +31,13 @@ export async function requireApplicationAccess(user: IUser, session: any, applic
     throw new Error('Application Not Found');
   }
 
+  // An application with no domains selected recruits for every domain, so any team member may review it
+  if (app.domainIds.length === 0) {
+    const memberships = await DomainMembership.countDocuments({ userId: user._id || user.id });
+    if (memberships === 0) throw new Error('Forbidden: Unauthorized Domain');
+    return true;
+  }
+
   const hasAccess = await Promise.all(
     app.domainIds.map((domainId: Types.ObjectId) => 
       requireDomainAccess(user, session, domainId).catch(() => false)
@@ -42,6 +49,17 @@ export async function requireApplicationAccess(user: IUser, session: any, applic
   }
 
   return true;
+}
+
+/**
+ * Domains whose applicants this user may see and review.
+ * `null` means every domain (superadmin / report admin); team members only get their own domains.
+ */
+export async function getReviewableDomainIds(user: IUser, session: any): Promise<string[] | null> {
+  if (session.role === 'superadmin' || user.reportAdmin) return null;
+  await dbConnect();
+  const memberships = await DomainMembership.find({ userId: user._id || user.id }).select('domainId');
+  return memberships.map((m) => m.domainId.toString());
 }
 
 export async function requireReviewer(user: IUser, session: any): Promise<boolean> {

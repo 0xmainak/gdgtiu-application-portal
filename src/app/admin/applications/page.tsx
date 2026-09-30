@@ -71,7 +71,11 @@ export default function AdminApplicationsPage() {
                   <div>
                     <h3 className="text-lg font-medium text-blue-600 truncate">{app.title}</h3>
                     <p className="mt-1 flex items-center text-sm text-gray-500">
-                      Domains: All Available Domains | Status: {app.status}
+                      Domains:{' '}
+                      {app.domainIds?.length
+                        ? app.domainIds.map((d: any) => d?.name).filter(Boolean).join(', ')
+                        : 'All teams'}{' '}
+                      | Status: {app.status}
                     </p>
                     <p className="mt-1 text-sm text-gray-500">
                       Ends: {new Date(app.endAt).toLocaleDateString()}

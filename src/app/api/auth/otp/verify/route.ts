@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 import { AuthService } from '@/services/auth.service';
 
+const OTP_ERRORS: Record<string, string> = {
+  OTP_EXPIRED: 'This code has expired. Please request a new one.',
+  INVALID_OTP: 'That code is incorrect. Please check it and try again.',
+  OTP_RATE_LIMITED: 'Too many incorrect attempts. Please request a new code.',
+};
+
 export async function POST(request: Request) {
   try {
     const { email, otp } = await request.json();
@@ -14,6 +20,7 @@ export async function POST(request: Request) {
     return NextResponse.json(result);
   } catch (error: any) {
     console.error('OTP Verify error:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 400 });
+    const message = OTP_ERRORS[error.message] ?? 'Something went wrong. Please try again.';
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

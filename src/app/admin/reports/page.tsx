@@ -1,40 +1,95 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+type Option = { _id: string; name: string };
 
 export default function ReportsPage() {
-  const [error, setError] = useState('');
+  const [applications, setApplications] = useState<{ _id: string; title: string }[]>([]);
+  const [domains, setDomains] = useState<Option[]>([]);
+  const [applicationId, setApplicationId] = useState('');
+  const [domainId, setDomainId] = useState('');
+  const [status, setStatus] = useState('');
+
+  useEffect(() => {
+    fetch('/api/admin/applications')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => Array.isArray(data) && setApplications(data));
+    fetch('/api/domains')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((cats) => Array.isArray(cats) && setDomains(cats.flatMap((c: any) => c.domains)));
+  }, []);
 
   const handleExport = (format: 'csv' | 'xlsx') => {
-    setError('');
-    window.location.href = `/api/admin/reports?format=${format}`;
+    const params = new URLSearchParams({ format });
+    if (applicationId) params.set('applicationId', applicationId);
+    if (domainId) params.set('domainId', domainId);
+    if (status) params.set('status', status);
+    window.location.href = `/api/admin/reports?${params}`;
   };
+
+  const selectClass = 'w-full border border-gray-300 rounded px-3 py-2 bg-white text-sm';
 
   return (
     <div className="p-8">
-      <h1 className="text-2xl font-bold mb-6">Global Reports</h1>
-      
-      {error && <div className="bg-red-50 text-red-500 p-4 rounded mb-6">{error}</div>}
+      <h1 className="text-2xl font-bold mb-6">Reports</h1>
 
-      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h2 className="text-lg font-semibold mb-4">Export Submissions Data</h2>
+      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 max-w-3xl">
+        <h2 className="text-lg font-semibold mb-2">Export submissions</h2>
         <p className="text-gray-600 mb-6 text-sm">
-          Export all applicant submissions. Ensure you handle this data securely as it contains personally identifiable information.
+          One row per applicant with their answers, teams and review status. This contains personal data, so store and
+          share it carefully.
         </p>
 
+        <div className="grid gap-4 sm:grid-cols-3 mb-6">
+          <label className="text-sm font-medium text-gray-700">
+            Application
+            <select className={`${selectClass} mt-1`} value={applicationId} onChange={(e) => setApplicationId(e.target.value)}>
+              <option value="">All applications</option>
+              {applications.map((a) => (
+                <option key={a._id} value={a._id}>
+                  {a.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium text-gray-700">
+            Team
+            <select className={`${selectClass} mt-1`} value={domainId} onChange={(e) => setDomainId(e.target.value)}>
+              <option value="">All teams</option>
+              {domains.map((d) => (
+                <option key={d._id} value={d._id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium text-gray-700">
+            Status
+            <select className={`${selectClass} mt-1`} value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">All statuses</option>
+              <option value="PENDING">Pending</option>
+              <option value="REVIEW_LATER">Review later</option>
+              <option value="SHORTLISTED">Shortlisted</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+          </label>
+        </div>
+
         <div className="flex gap-4">
-          <button 
-            onClick={() => handleExport('csv')}
-            className="bg-green-600 text-white px-6 py-2 rounded shadow hover:bg-green-700"
-          >
-            Export as CSV
-          </button>
-          
-          <button 
+          <button
+            type="button"
             onClick={() => handleExport('xlsx')}
             className="bg-blue-600 text-white px-6 py-2 rounded shadow hover:bg-blue-700"
           >
-            Export as XLSX (Excel)
+            Download Excel (.xlsx)
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport('csv')}
+            className="bg-white border border-gray-300 text-gray-800 px-6 py-2 rounded hover:bg-gray-50"
+          >
+            Download CSV
           </button>
         </div>
       </div>

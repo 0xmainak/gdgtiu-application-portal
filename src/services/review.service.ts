@@ -16,6 +16,12 @@ export class ReviewService {
 
     await permissions.requireApplicationAccess(user, session, submission.applicationId);
 
+    // Team members may only review applicants who picked one of their teams
+    const allowed = await permissions.getReviewableDomainIds(user, session);
+    if (allowed && !(submission.domainIds ?? []).some((d) => allowed.includes(d.toString()))) {
+      throw new Error('Forbidden: Unauthorized Domain');
+    }
+
     const oldStatus = submission.status;
     const oldVersion = submission.reviewVersion;
 

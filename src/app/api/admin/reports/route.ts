@@ -13,23 +13,27 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const format = url.searchParams.get('format') || 'csv';
-    const appId = url.searchParams.get('applicationId') || undefined;
-    const domainId = url.searchParams.get('domainId') || undefined;
+    const filters = {
+      applicationId: url.searchParams.get('applicationId') || undefined,
+      domainId: url.searchParams.get('domainId') || undefined,
+      status: url.searchParams.get('status') || undefined,
+    };
+    const stamp = new Date().toISOString().slice(0, 10);
 
     if (format === 'csv') {
-      const csv = await ReportService.exportCSV(appId, domainId);
+      const csv = await ReportService.exportCSV(filters);
       return new NextResponse(csv, {
         headers: {
-          'Content-Type': 'text/csv',
-          'Content-Disposition': `attachment; filename="gdg-tiu-report-${Date.now()}.csv"`,
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="gdg-tiu-submissions-${stamp}.csv"`,
         },
       });
     } else if (format === 'xlsx') {
-      const xlsx = await ReportService.exportXLSX(appId, domainId);
-      return new NextResponse(xlsx, {
+      const xlsx = await ReportService.exportXLSX(filters);
+      return new NextResponse(xlsx as ArrayBuffer, {
         headers: {
           'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          'Content-Disposition': `attachment; filename="gdg-tiu-report-${Date.now()}.xlsx"`,
+          'Content-Disposition': `attachment; filename="gdg-tiu-submissions-${stamp}.xlsx"`,
         },
       });
     }
