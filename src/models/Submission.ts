@@ -1,5 +1,5 @@
 import mongoose, { Schema, Document, Model, Types } from 'mongoose';
-import { ApplicationField, ReviewStatus } from '@/types';
+import { ApplicationField, AttendanceStatus, ReviewStatus } from '@/types';
 
 export interface ISubmission extends Document {
   applicationId: Types.ObjectId;
@@ -17,6 +17,9 @@ export interface ISubmission extends Document {
   reviewedBy?: Types.ObjectId;
   reviewedAt?: Date;
   reviewVersion: number;
+  attendance: AttendanceStatus;
+  attendanceMarkedBy?: Types.ObjectId;
+  attendanceMarkedAt?: Date;
   submittedAt: Date;
   updatedAt: Date;
 }
@@ -42,6 +45,9 @@ const SubmissionSchema = new Schema<ISubmission>(
     reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     reviewedAt: { type: Date },
     reviewVersion: { type: Number, default: 0 },
+    attendance: { type: String, enum: ['NOT_MARKED', 'ATTENDED', 'NO_SHOW'], default: 'NOT_MARKED' },
+    attendanceMarkedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    attendanceMarkedAt: { type: Date },
     submittedAt: { type: Date, default: Date.now },
   },
   { timestamps: true }

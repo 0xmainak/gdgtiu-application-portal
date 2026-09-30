@@ -17,6 +17,7 @@ export async function GET(request: Request) {
       applicationId: url.searchParams.get('applicationId') || undefined,
       domainId: url.searchParams.get('domainId') || undefined,
       status: url.searchParams.get('status') || undefined,
+      attendance: url.searchParams.get('attendance') || undefined,
     };
     const stamp = new Date().toISOString().slice(0, 10);
 

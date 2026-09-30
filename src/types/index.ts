@@ -23,3 +23,6 @@ export interface ApplicationField {
 export type ApplicationStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
 export type ReviewStatus = 'PENDING' | 'SHORTLISTED' | 'REJECTED' | 'REVIEW_LATER';
+
+// Interview attendance for shortlisted applicants (independent of ReviewStatus)
+export type AttendanceStatus = 'NOT_MARKED' | 'ATTENDED' | 'NO_SHOW';

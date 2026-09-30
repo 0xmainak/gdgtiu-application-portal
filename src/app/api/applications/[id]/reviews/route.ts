@@ -25,6 +25,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       query.status = status;
     }
 
+    // Interview attendance (submissions created before this feature have no value = not marked)
+    const attendance = url.searchParams.get('attendance');
+    if (attendance === 'ATTENDED' || attendance === 'NO_SHOW') query.attendance = attendance;
+    else if (attendance === 'NOT_MARKED') query.attendance = { $nin: ['ATTENDED', 'NO_SHOW'] };
+
     // Team members only see applicants who picked one of their teams
     const allowed = await permissions.getReviewableDomainIds(user, session);
     if (allowed) {

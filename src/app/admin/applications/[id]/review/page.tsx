@@ -15,6 +15,12 @@ const STATUS_LABELS: Record<string, string> = {
   REJECTED: 'Rejected',
 };
 
+const ATTENDANCE_STYLES: Record<string, { label: string; cls: string }> = {
+  NOT_MARKED: { label: 'Attendance not marked', cls: 'bg-gray-100 text-gray-600' },
+  ATTENDED: { label: 'Attended interview', cls: 'bg-emerald-100 text-emerald-800' },
+  NO_SHOW: { label: 'No-show', cls: 'bg-orange-100 text-orange-800' },
+};
+
 export default function ReviewDashboard({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [submissions, setSubmissions] = useState<any[]>([]);
@@ -23,6 +29,7 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
   const [direction, setDirection] = useState('earliest');
   const [statusFilter, setStatusFilter] = useState('PENDING');
   const [domainFilter, setDomainFilter] = useState('');
+  const [attendanceFilter, setAttendanceFilter] = useState('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(20);
@@ -34,6 +41,7 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
     setError('');
     const qs = new URLSearchParams({ direction, status: statusFilter, page: String(page) });
     if (domainFilter) qs.set('domainId', domainFilter);
+    if (attendanceFilter && statusFilter === 'SHORTLISTED') qs.set('attendance', attendanceFilter);
     fetch(`/api/applications/${id}/reviews?${qs}`)
       .then(async (res) => {
         const data = await res.json();
@@ -44,7 +52,7 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [id, direction, statusFilter, domainFilter, page]);
+  }, [id, direction, statusFilter, domainFilter, attendanceFilter, page]);
 
   useEffect(() => {
     fetchSubmissions();
@@ -88,6 +96,31 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
     }
   };
 
+  const handleAttendance = async (submissionId: string, attendance: string) => {
+    setBusyId(submissionId);
+    try {
+      const res = await fetch(`/api/submissions/${submissionId}/attendance`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ attendance }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      if (attendanceFilter && attendanceFilter !== attendance) {
+        setSubmissions((subs) => subs.filter((s) => s._id !== submissionId));
+        setTotal((t) => t - 1);
+      } else {
+        setSubmissions((subs) => subs.map((s) => (s._id === submissionId ? { ...s, attendance: data.attendance } : s)));
+      }
+    } catch (err: any) {
+      alert(err.message);
+      fetchSubmissions();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
@@ -110,6 +143,14 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
             <option value="REJECTED">Rejected</option>
             <option value="ALL">All statuses</option>
           </select>
+          {statusFilter === 'SHORTLISTED' && (
+            <select value={attendanceFilter} onChange={changeFilter(setAttendanceFilter)} className={selectClass} aria-label="Interview attendance">
+              <option value="">Any attendance</option>
+              <option value="NOT_MARKED">Not marked</option>
+              <option value="ATTENDED">Attended</option>
+              <option value="NO_SHOW">No-show</option>
+            </select>
+          )}
           <select value={domainFilter} onChange={changeFilter(setDomainFilter)} className={selectClass} aria-label="Team">
             <option value="">All teams</option>
             {domains.map((d) => (
@@ -152,6 +193,11 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
                   <span className={`inline-block mt-2 px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_STYLES[sub.status] ?? ''}`}>
                     {STATUS_LABELS[sub.status] ?? sub.status}
                   </span>
+                  {sub.status === 'SHORTLISTED' && (
+                    <span className={`block w-fit ml-auto mt-2 px-2.5 py-1 rounded-full text-xs font-semibold ${ATTENDANCE_STYLES[sub.attendance ?? 'NOT_MARKED'].cls}`}>
+                      {ATTENDANCE_STYLES[sub.attendance ?? 'NOT_MARKED'].label}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -178,6 +224,29 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
                   </div>
                 ))}
               </div>
+
+              {sub.status === 'SHORTLISTED' && (
+                <div className="flex flex-wrap items-center gap-3 pt-4 mb-4 border-t border-gray-100">
+                  <span className="text-sm font-semibold text-gray-700 mr-1">Interview:</span>
+                  {[
+                    { value: 'ATTENDED', label: 'Mark attended', cls: 'bg-emerald-600 hover:bg-emerald-700 text-white' },
+                    { value: 'NO_SHOW', label: 'Mark no-show', cls: 'bg-orange-500 hover:bg-orange-600 text-white' },
+                    { value: 'NOT_MARKED', label: 'Clear', cls: 'bg-white border border-gray-300 hover:bg-gray-50 text-gray-800' },
+                  ]
+                    .filter((a) => a.value !== (sub.attendance ?? 'NOT_MARKED'))
+                    .map((a) => (
+                      <button
+                        key={a.value}
+                        type="button"
+                        disabled={busyId === sub._id}
+                        onClick={() => handleAttendance(sub._id, a.value)}
+                        className={`px-4 py-2 rounded text-sm disabled:opacity-50 ${a.cls}`}
+                      >
+                        {a.label}
+                      </button>
+                    ))}
+                </div>
+              )}
 
               <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-100">
                 {[

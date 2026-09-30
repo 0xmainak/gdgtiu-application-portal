@@ -10,6 +10,7 @@ export default function ReportsPage() {
   const [applicationId, setApplicationId] = useState('');
   const [domainId, setDomainId] = useState('');
   const [status, setStatus] = useState('');
+  const [attendance, setAttendance] = useState('');
 
   useEffect(() => {
     fetch('/api/admin/applications')
@@ -20,11 +21,14 @@ export default function ReportsPage() {
       .then((cats) => Array.isArray(cats) && setDomains(cats.flatMap((c: any) => c.domains)));
   }, []);
 
-  const handleExport = (format: 'csv' | 'xlsx') => {
+  const handleExport = (format: 'csv' | 'xlsx', preset?: { status: string; attendance: string }) => {
     const params = new URLSearchParams({ format });
+    const statusValue = preset?.status ?? status;
+    const attendanceValue = preset?.attendance ?? attendance;
     if (applicationId) params.set('applicationId', applicationId);
     if (domainId) params.set('domainId', domainId);
-    if (status) params.set('status', status);
+    if (statusValue) params.set('status', statusValue);
+    if (attendanceValue) params.set('attendance', attendanceValue);
     window.location.href = `/api/admin/reports?${params}`;
   };
 
@@ -41,7 +45,7 @@ export default function ReportsPage() {
           share it carefully.
         </p>
 
-        <div className="grid gap-4 sm:grid-cols-3 mb-6">
+        <div className="grid gap-4 sm:grid-cols-4 mb-6">
           <label className="text-sm font-medium text-gray-700">
             Application
             <select className={`${selectClass} mt-1`} value={applicationId} onChange={(e) => setApplicationId(e.target.value)}>
@@ -74,15 +78,32 @@ export default function ReportsPage() {
               <option value="REJECTED">Rejected</option>
             </select>
           </label>
+          <label className="text-sm font-medium text-gray-700">
+            Interview attendance
+            <select className={`${selectClass} mt-1`} value={attendance} onChange={(e) => setAttendance(e.target.value)}>
+              <option value="">Any</option>
+              <option value="NOT_MARKED">Not marked</option>
+              <option value="ATTENDED">Attended</option>
+              <option value="NO_SHOW">No-show</option>
+            </select>
+          </label>
         </div>
 
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-4">
           <button
             type="button"
             onClick={() => handleExport('xlsx')}
             className="bg-blue-600 text-white px-6 py-2 rounded shadow hover:bg-blue-700"
           >
             Download Excel (.xlsx)
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport('xlsx', { status: 'SHORTLISTED', attendance: 'NO_SHOW' })}
+            className="bg-orange-500 text-white px-6 py-2 rounded shadow hover:bg-orange-600"
+            title="Shortlisted applicants marked as no-show, with their phone numbers"
+          >
+            Download no-shows to call
           </button>
           <button
             type="button"

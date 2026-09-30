@@ -7,7 +7,7 @@ import { stringify } from 'csv-stringify/sync';
 import { ApplicationField } from '@/types';
 import { Types } from 'mongoose';
 
-export type ReportFilters = { applicationId?: string; domainId?: string; status?: string };
+export type ReportFilters = { applicationId?: string; domainId?: string; status?: string; attendance?: string };
 
 const STATUS_LABELS: Record<string, string> = {
   PENDING: 'Pending',
@@ -15,6 +15,16 @@ const STATUS_LABELS: Record<string, string> = {
   SHORTLISTED: 'Shortlisted',
   REJECTED: 'Rejected',
 };
+
+const ATTENDANCE_LABELS: Record<string, string> = {
+  NOT_MARKED: 'Not marked',
+  ATTENDED: 'Attended',
+  NO_SHOW: 'No-show',
+};
+
+// Admins are in India; show times in IST rather than UTC
+const formatIST = (d: Date | string) =>
+  new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 
 // Spreadsheet apps execute cells starting with these as formulas (CSV/formula injection)
 function safeCell(value: unknown): string | number {
@@ -35,6 +45,8 @@ export class ReportService {
     if (filters.applicationId && Types.ObjectId.isValid(filters.applicationId)) query.applicationId = filters.applicationId;
     if (filters.domainId && Types.ObjectId.isValid(filters.domainId)) query.domainIds = filters.domainId;
     if (filters.status && STATUS_LABELS[filters.status]) query.status = filters.status;
+    if (filters.attendance === 'ATTENDED' || filters.attendance === 'NO_SHOW') query.attendance = filters.attendance;
+    else if (filters.attendance === 'NOT_MARKED') query.attendance = { $nin: ['ATTENDED', 'NO_SHOW'] };
 
     const submissions = await Submission.find(query)
       .populate('applicationId', 'title')
@@ -50,7 +62,7 @@ export class ReportService {
       }
     }
 
-    const header = ['Submitted at', 'Status', 'Name', 'Account email', 'Passout year', 'Application', 'Teams', ...answerColumns];
+    const header = ['Submitted at (IST)', 'Status', 'Interview attendance', 'Name', 'Account email', 'Passout year', 'Application', 'Teams', ...answerColumns];
 
     const rows = submissions.map((sub: any) => {
       const byLabel: Record<string, unknown> = {};
@@ -58,8 +70,9 @@ export class ReportService {
         byLabel[field.label] = sub.answers?.[field.id];
       }
       return [
-        new Date(sub.submittedAt).toISOString().replace('T', ' ').slice(0, 16),
+        formatIST(sub.submittedAt),
         STATUS_LABELS[sub.status] ?? sub.status,
+        sub.status === 'SHORTLISTED' ? ATTENDANCE_LABELS[sub.attendance ?? 'NOT_MARKED'] : '',
         sub.applicantSnapshot?.name,
         sub.applicantSnapshot?.email,
         sub.applicantSnapshot?.passoutYear,
