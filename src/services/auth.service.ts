@@ -19,9 +19,9 @@ export class AuthService {
     }
 
     const { data, error } = await resend.emails.send({
-      from: 'GDGocTIU <mail@gdgtiu.tech>',
+      from: 'GDG on Campus TIU <mail@gdgtiu.tech>',
       to: emailNormalized,
-      subject: 'Your GDG on Campus TIU Login OTP',
+      subject: `${otp} is your GDG on Campus TIU sign-in code`,
       // Plain-text alternative: HTML-only mail is a common spam signal
       text: `Your GDG on Campus TIU verification code is ${otp}. It expires in 5 minutes. If you didn't request this, you can ignore this email.`,
       html: `

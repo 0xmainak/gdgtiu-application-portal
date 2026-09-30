@@ -82,7 +82,8 @@ function VerifyForm() {
       title="Check your inbox"
       description={
         <>
-          We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>
+          We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>. Not there? Check
+          your <span className="font-medium text-foreground">Spam</span> or Promotions folder.
         </>
       }
     >
