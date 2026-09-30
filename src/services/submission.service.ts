@@ -5,6 +5,7 @@ import { Submission } from '@/models/Submission';
 import { AuditLog } from '@/models/AuditLog';
 import { requireOnboarding } from '@/lib/auth/guards';
 import { ApplicationField } from '@/types';
+import { validateFieldValue } from '@/lib/field-validation';
 
 export class SubmissionService {
   static async submitApplication(applicationId: string, answers: Record<string, unknown>) {
@@ -68,16 +69,15 @@ export class SubmissionService {
         isRequired = false;
       }
 
-      if (isRequired && (val === undefined || val === null || val === '')) {
-        throw new Error(`Field ${field.label} is required based on your selected domains.`);
+      const text = typeof val === 'string' ? val.trim() : val === undefined || val === null ? '' : String(val);
+      if (isRequired && text === '') {
+        throw new Error(`${field.label} is required for the teams you selected.`);
       }
-      
-      if (val !== undefined && val !== null && val !== '') {
-        if (field.type === 'INTEGER' && !Number.isInteger(Number(val))) {
-           throw new Error(`Field ${field.label} must be an integer`);
-        }
-      }
-      validatedAnswers[field.id] = val;
+
+      const invalid = validateFieldValue(field, text);
+      if (invalid) throw new Error(invalid);
+
+      validatedAnswers[field.id] = text;
     }
 
     // Don't rely solely on the unique index: it may not have been built on the collection

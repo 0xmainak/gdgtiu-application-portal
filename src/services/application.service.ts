@@ -13,7 +13,22 @@ export class ApplicationService {
     
     await dbConnect();
 
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    if (!title?.trim()) throw new Error('Title is required');
+    if (!(startAt < endAt)) throw new Error('The closing time must be after the opening time');
+    if (!Array.isArray(fields) || fields.length === 0) throw new Error('Add at least one field');
+    const FIELD_TYPES = ['STRING', 'LONG_TEXT', 'INTEGER', 'PHONE', 'EMAIL', 'URL', 'SELECT'];
+    for (const f of fields) {
+      if (!f.id || !f.label?.trim()) throw new Error('Every field needs a label');
+      if (!FIELD_TYPES.includes(f.type)) throw new Error(`Unknown field type for "${f.label}"`);
+      if (f.type === 'SELECT' && (!Array.isArray(f.options) || f.options.filter(Boolean).length < 2)) {
+        throw new Error(`"${f.label}" needs at least two dropdown options`);
+      }
+    }
+
+    // Slugs are unique; add a suffix when the title has been used before
+    const baseSlug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    let slug = baseSlug;
+    for (let n = 2; await Application.exists({ slug }); n++) slug = `${baseSlug}-${n}`;
     const createdBy = user.id === 'superadmin' ? new Types.ObjectId() : user._id; // Replace with proper user id mapping if superadmin has one
 
     const app = await Application.create({

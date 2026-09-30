@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 
-export type ApplicationFieldType = 'STRING' | 'INTEGER' | 'PHONE' | 'EMAIL';
+export type ApplicationFieldType = 'STRING' | 'LONG_TEXT' | 'INTEGER' | 'PHONE' | 'EMAIL' | 'URL' | 'SELECT';
 export type AutofillSource = 'NONE' | 'NAME' | 'EMAIL' | 'PASSOUT_YEAR';
 
 export type FieldRequirementType = 'ALL' | 'CATEGORY' | 'OPTIONAL';
@@ -17,6 +17,7 @@ export interface ApplicationField {
   description?: string;
   placeholder?: string;
   autofill: AutofillSource;
+  options?: string[]; // choices for SELECT fields
 }
 
 export type ApplicationStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';

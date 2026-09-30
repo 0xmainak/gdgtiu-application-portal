@@ -11,8 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { readError } from '@/lib/client';
+import { MAX_LENGTH, validateFieldValue } from '@/lib/field-validation';
 import { deadlineLabel, formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -20,7 +22,8 @@ type Domain = { _id: string; name: string; slug?: string; description?: string; 
 type Field = {
   id: string;
   label: string;
-  type: 'STRING' | 'INTEGER' | 'PHONE' | 'EMAIL';
+  type: 'STRING' | 'LONG_TEXT' | 'INTEGER' | 'PHONE' | 'EMAIL' | 'URL' | 'SELECT';
+  options?: string[];
   required: boolean;
   requiredType?: 'ALL' | 'CATEGORY' | 'OPTIONAL';
   requiredCategoryIds?: string[];
@@ -36,8 +39,9 @@ type AppData = {
   categories?: { _id: string; name: string }[];
 };
 
-const INPUT_PROPS: Record<Field['type'], React.InputHTMLAttributes<HTMLInputElement>> = {
+const INPUT_PROPS: Partial<Record<Field['type'], React.InputHTMLAttributes<HTMLInputElement>>> = {
   STRING: { type: 'text' },
+  URL: { type: 'url', inputMode: 'url', autoComplete: 'url', spellCheck: false },
   INTEGER: { type: 'number', inputMode: 'numeric' },
   PHONE: { type: 'tel', inputMode: 'tel', autoComplete: 'tel' },
   EMAIL: { type: 'email', autoComplete: 'email' },
@@ -65,6 +69,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [selectedDomainIds, setSelectedDomainIds] = useState<string[]>([]);
   const [showErrors, setShowErrors] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -144,6 +149,13 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
 
   const requiredFields = fields.filter((f) => isFieldRequired(f, selectedCategoryIds));
   const missingFields = requiredFields.filter((f) => !answers[f.id]?.trim());
+  // Same format rules the server enforces (links, phone, email, dropdown choices, lengths)
+  const formatErrors: Record<string, string> = {};
+  for (const f of fields) {
+    const message = validateFieldValue(f, answers[f.id]);
+    if (message) formatErrors[f.id] = message;
+  }
+  const firstFormatError = fields.find((f) => formatErrors[f.id]);
   const totalSteps = requiredFields.length + 1;
   const doneSteps = requiredFields.length - missingFields.length + (selectedDomainIds.length > 0 ? 1 : 0);
   const progress = Math.round((doneSteps / totalSteps) * 100);
@@ -155,12 +167,17 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
     e.preventDefault();
     setSubmitError('');
 
-    if (selectedDomainIds.length === 0 || missingFields.length > 0) {
+    if (selectedDomainIds.length === 0 || missingFields.length > 0 || firstFormatError) {
       setShowErrors(true);
-      const firstId = selectedDomainIds.length === 0 ? 'domains' : `field-${missingFields[0].id}`;
+      const firstField = missingFields[0] ?? firstFormatError;
+      const firstId = selectedDomainIds.length === 0 ? 'domains' : `field-${firstField?.id}`;
       document.getElementById(firstId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       toast.error(
-        selectedDomainIds.length === 0 ? 'Pick at least one team to apply for' : 'Please fill in the required fields',
+        selectedDomainIds.length === 0
+          ? 'Pick at least one domain to apply for'
+          : missingFields.length > 0
+            ? 'Please fill in the required fields'
+            : formatErrors[firstFormatError?.id ?? ''],
       );
       return;
     }
@@ -351,7 +368,12 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
             <div className="mt-6 space-y-6">
               {fields.map((field) => {
                 const required = isFieldRequired(field, selectedCategoryIds);
-                const invalid = showErrors && required && !answers[field.id]?.trim();
+                const missing = showErrors && required && !answers[field.id]?.trim();
+                const formatError = showErrors || touched[field.id] ? formatErrors[field.id] : undefined;
+                const errorText = missing ? `${field.label} is required.` : formatError;
+                const invalid = !!errorText;
+                const onChange = (value: string) => setAnswers((a) => ({ ...a, [field.id]: value }));
+                const onBlur = () => setTouched((t) => ({ ...t, [field.id]: true }));
                 const prefilled = field.autofill && field.autofill !== 'NONE' && !!answers[field.id];
                 return (
                   <div key={field.id} id={`field-${field.id}`} className="scroll-mt-24 space-y-2">
@@ -373,20 +395,68 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
                       )}
                     </div>
                     {field.description && <p className="text-sm text-muted-foreground">{field.description}</p>}
-                    <Input
-                      id={`input-${field.id}`}
-                      {...INPUT_PROPS[field.type]}
-                      required={required}
-                      aria-invalid={invalid || undefined}
-                      aria-describedby={invalid ? `error-${field.id}` : undefined}
-                      placeholder={field.placeholder || ''}
-                      value={answers[field.id] ?? ''}
-                      onChange={(e) => setAnswers((a) => ({ ...a, [field.id]: e.target.value }))}
-                      className="h-11 text-base md:text-sm"
-                    />
+                    {field.type === 'LONG_TEXT' ? (
+                      <>
+                        <Textarea
+                          id={`input-${field.id}`}
+                          required={required}
+                          aria-invalid={invalid || undefined}
+                          aria-describedby={invalid ? `error-${field.id}` : undefined}
+                          placeholder={field.placeholder || ''}
+                          value={answers[field.id] ?? ''}
+                          maxLength={MAX_LENGTH.LONG_TEXT}
+                          rows={5}
+                          onChange={(e) => onChange(e.target.value)}
+                          onBlur={onBlur}
+                          className="min-h-32 text-base md:text-sm"
+                        />
+                        <p className="text-right font-mono text-[11px] text-muted-foreground">
+                          {(answers[field.id] ?? '').length}/{MAX_LENGTH.LONG_TEXT}
+                        </p>
+                      </>
+                    ) : field.type === 'SELECT' ? (
+                      <select
+                        id={`input-${field.id}`}
+                        required={required}
+                        aria-invalid={invalid || undefined}
+                        aria-describedby={invalid ? `error-${field.id}` : undefined}
+                        value={answers[field.id] ?? ''}
+                        onChange={(e) => onChange(e.target.value)}
+                        onBlur={onBlur}
+                        className={cn(
+                          'h-11 w-full rounded-lg border border-input bg-input/30 px-3 text-base text-foreground outline-none md:text-sm',
+                          'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+                          'aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20',
+                          !answers[field.id] && 'text-muted-foreground',
+                        )}
+                      >
+                        <option value="" disabled>
+                          {field.placeholder || 'Select an option'}
+                        </option>
+                        {(field.options ?? []).map((option) => (
+                          <option key={option} value={option} className="bg-[#1c1e26] text-foreground">
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Input
+                        id={`input-${field.id}`}
+                        {...INPUT_PROPS[field.type]}
+                        required={required}
+                        aria-invalid={invalid || undefined}
+                        aria-describedby={invalid ? `error-${field.id}` : undefined}
+                        placeholder={field.placeholder || (field.type === 'URL' ? 'https://' : '')}
+                        value={answers[field.id] ?? ''}
+                        maxLength={MAX_LENGTH[field.type]}
+                        onChange={(e) => onChange(e.target.value)}
+                        onBlur={onBlur}
+                        className="h-11 text-base md:text-sm"
+                      />
+                    )}
                     {invalid && (
                       <p id={`error-${field.id}`} className="text-sm text-destructive">
-                        {field.label} is required.
+                        {errorText}
                       </p>
                     )}
                   </div>

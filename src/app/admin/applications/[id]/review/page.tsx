@@ -160,7 +160,20 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
                   <div key={field.id}>
                     <h3 className="text-sm font-semibold text-gray-700">{field.label}</h3>
                     <p className="mt-1 text-gray-900 bg-gray-50 p-3 rounded border border-gray-100 whitespace-pre-wrap break-words">
-                      {sub.answers?.[field.id] || <span className="text-gray-400 italic">No answer provided</span>}
+                      {!sub.answers?.[field.id] ? (
+                        <span className="text-gray-400 italic">No answer provided</span>
+                      ) : field.type === 'URL' && /^https?:\/\//i.test(sub.answers[field.id]) ? (
+                        <a
+                          href={sub.answers[field.id]}
+                          target="_blank"
+                          rel="noopener noreferrer nofollow"
+                          className="text-blue-600 underline hover:text-blue-800"
+                        >
+                          {sub.answers[field.id]}
+                        </a>
+                      ) : (
+                        sub.answers[field.id]
+                      )}
                     </p>
                   </div>
                 ))}
