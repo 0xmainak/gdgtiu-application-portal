@@ -152,6 +152,12 @@ export class DomainService {
       throw new Error('Cannot delete domain because it is used in one or more applications.');
     }
 
+    // "All teams" applications don't list domains, so also protect domains applicants have picked
+    const { Submission } = await import('@/models/Submission');
+    if (await Submission.exists({ domainIds: id })) {
+      throw new Error('Cannot delete this domain because applicants have already chosen it. Archive it instead.');
+    }
+
     const domain = await Domain.findByIdAndDelete(id);
     if (!domain) throw new Error('Domain not found');
 
