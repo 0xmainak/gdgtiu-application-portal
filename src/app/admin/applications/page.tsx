@@ -101,6 +101,12 @@ export default function AdminApplicationsPage() {
                     >
                       Review
                     </Link>
+                    <Link 
+                      href={`/admin/applications/${app._id}/edit`}
+                      className="text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1 rounded text-sm"
+                    >
+                      Edit
+                    </Link>
                     <button
                       onClick={() => handleDelete(app._id)}
                       className="text-white bg-red-600 hover:bg-red-700 px-3 py-1 rounded text-sm"

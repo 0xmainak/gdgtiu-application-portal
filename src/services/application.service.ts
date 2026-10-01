@@ -60,6 +60,57 @@ export class ApplicationService {
     return app;
   }
 
+  static async updateApplication(id: string, title: string, description: string, domainIds: string[], startAt: Date, endAt: Date, fields: ApplicationField[]) {
+    const { user, session } = await requireAuth();
+    if (session.role !== 'superadmin') throw new Error('Forbidden');
+    
+    await dbConnect();
+
+    if (!title?.trim()) throw new Error('Title is required');
+    if (!(startAt < endAt)) throw new Error('The closing time must be after the opening time');
+    if (!Array.isArray(fields) || fields.length === 0) throw new Error('Add at least one field');
+    const FIELD_TYPES = ['STRING', 'LONG_TEXT', 'INTEGER', 'PHONE', 'EMAIL', 'URL', 'SELECT'];
+    for (const f of fields) {
+      if (!f.id || !f.label?.trim()) throw new Error('Every field needs a label');
+      if (!FIELD_TYPES.includes(f.type)) throw new Error(`Unknown field type for "${f.label}"`);
+      if (f.type === 'SELECT' && (!Array.isArray(f.options) || f.options.filter(Boolean).length < 2)) {
+        throw new Error(`"${f.label}" needs at least two dropdown options`);
+      }
+    }
+
+    const app = await Application.findById(id);
+    if (!app) throw new Error('Application not found');
+
+    const createdBy = user.id === 'superadmin' ? new Types.ObjectId() : user._id;
+
+    const nextVersion = app.currentVersion + 1;
+    
+    await ApplicationVersion.create({
+      applicationId: app._id,
+      version: nextVersion,
+      fields,
+      createdBy: createdBy || new Types.ObjectId(),
+    });
+
+    app.title = title;
+    app.description = description;
+    app.domainIds = domainIds as unknown as Types.ObjectId[];
+    app.startAt = startAt;
+    app.endAt = endAt;
+    app.currentVersion = nextVersion;
+
+    await app.save();
+
+    await AuditLog.create({
+      action: 'APPLICATION_UPDATED',
+      entityType: 'APPLICATION',
+      entityId: app._id,
+      metadata: { title, version: nextVersion, domainIds }
+    });
+
+    return app;
+  }
+
   static async updateApplicationStatus(id: string, status: string) {
     const session = await requireSuperadmin();
     await dbConnect();

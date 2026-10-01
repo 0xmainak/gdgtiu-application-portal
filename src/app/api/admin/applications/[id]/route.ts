@@ -14,6 +14,26 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 }
 
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const body = await request.json();
+    const { title, description, domainIds, startAt, endAt, fields } = body;
+    const app = await ApplicationService.updateApplication(
+      id,
+      title,
+      description,
+      domainIds || [],
+      new Date(startAt),
+      new Date(endAt),
+      fields || []
+    );
+    return NextResponse.json({ success: true, app });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+}
+
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;

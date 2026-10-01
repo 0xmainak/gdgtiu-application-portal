@@ -78,7 +78,7 @@ export class ReportService {
         sub.applicantSnapshot?.passoutYear,
         sub.applicationId?.title ?? '',
         (sub.domainIds ?? []).map((d: any) => d?.name).filter(Boolean).join(', '),
-        ...answerColumns.map((label) => byLabel[label]),
+        ...answerColumns.map((label) => label in byLabel ? byLabel[label] : 'NA'),
       ].map(safeCell);
     });
 
