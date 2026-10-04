@@ -45,25 +45,74 @@ export class ReportService {
     const query: Record<string, unknown> = {};
     if (filters.applicationId && Types.ObjectId.isValid(filters.applicationId)) query.applicationId = filters.applicationId;
     
+    let scopedDomains: string[] | null = null;
+    
     if (!auth.fullAccess) {
       const allowed = await permissions.getReviewableDomainIds(auth.user, auth.session);
       if (allowed) {
         if (filters.domainIds) {
           const selected = filters.domainIds.split(',').filter(id => Types.ObjectId.isValid(id) && allowed.includes(id));
-          query.domainIds = { $in: selected.length > 0 ? selected : allowed };
+          scopedDomains = selected.length > 0 ? selected : allowed;
         } else {
-          query.domainIds = { $in: allowed };
+          scopedDomains = allowed;
         }
       }
     } else if (filters.domainIds) {
       const selected = filters.domainIds.split(',').filter(id => Types.ObjectId.isValid(id));
       if (selected.length > 0) {
-        query.domainIds = { $in: selected };
+        scopedDomains = selected;
       }
     }
-    if (filters.status && STATUS_LABELS[filters.status]) query.status = filters.status;
-    if (filters.attendance === 'ATTENDED' || filters.attendance === 'NO_SHOW') query.attendance = filters.attendance;
-    else if (filters.attendance === 'NOT_MARKED') query.attendance = { $nin: ['ATTENDED', 'NO_SHOW'] };
+
+    if (scopedDomains) {
+      query.domainIds = { $in: scopedDomains };
+    }
+
+    if (filters.status && STATUS_LABELS[filters.status]) {
+      const status = filters.status;
+      if (scopedDomains && scopedDomains.length > 0) {
+        query.$or = scopedDomains.map(dId => ({
+          $or: [
+            { domainReviews: { $elemMatch: { domainId: dId, status } } },
+            { domainReviews: { $not: { $elemMatch: { domainId: dId } } }, status }
+          ]
+        }));
+      } else {
+        query.$or = [
+          { domainReviews: { $elemMatch: { status } } },
+          { status }
+        ];
+      }
+    }
+
+    if (filters.attendance) {
+      const attendance = filters.attendance;
+      const isNotMarked = attendance === 'NOT_MARKED';
+      const targetAtt = isNotMarked ? { $nin: ['ATTENDED', 'NO_SHOW'] } : attendance;
+      
+      const attQuery = scopedDomains && scopedDomains.length > 0 
+        ? {
+            $or: scopedDomains.map(dId => ({
+              $or: [
+                { domainReviews: { $elemMatch: { domainId: dId, attendance: targetAtt } } },
+                { domainReviews: { $not: { $elemMatch: { domainId: dId } } }, attendance: targetAtt }
+              ]
+            }))
+          }
+        : {
+            $or: [
+              { domainReviews: { $elemMatch: { attendance: targetAtt } } },
+              { attendance: targetAtt }
+            ]
+          };
+
+      if (query.$or) {
+        query.$and = [ { $or: query.$or }, attQuery ];
+        delete query.$or;
+      } else {
+        Object.assign(query, attQuery);
+      }
+    }
 
     const submissions = await Submission.find(query)
       .populate('applicationId', 'title')
@@ -86,10 +135,46 @@ export class ReportService {
       for (const field of (sub.fieldSnapshot as ApplicationField[]) ?? []) {
         byLabel[field.label] = sub.answers?.[field.id];
       }
+
+      // Calculate the displayed status and attendance dynamically based on scopedDomains if provided, 
+      // or show all domain reviews
+      let displayStatus = '';
+      let displayAttendance = '';
+      
+      const relevantDomains = scopedDomains && scopedDomains.length > 0 
+        ? (sub.domainIds ?? []).filter((d: any) => scopedDomains!.includes(d._id.toString()))
+        : (sub.domainIds ?? []);
+
+      if (relevantDomains.length === 1) {
+        const dId = relevantDomains[0]._id.toString();
+        const dr = (sub.domainReviews || []).find((r: any) => r.domainId.toString() === dId);
+        const st = dr ? dr.status : (sub.status || 'PENDING');
+        const att = dr ? dr.attendance : (sub.attendance || 'NOT_MARKED');
+        
+        displayStatus = STATUS_LABELS[st] ?? st;
+        displayAttendance = st === 'SHORTLISTED' ? (ATTENDANCE_LABELS[att] ?? att) : '';
+      } else if (relevantDomains.length > 1) {
+        displayStatus = relevantDomains.map((d: any) => {
+          const dr = (sub.domainReviews || []).find((r: any) => r.domainId.toString() === d._id.toString());
+          const st = dr ? dr.status : (sub.status || 'PENDING');
+          return `${d.name}: ${STATUS_LABELS[st] ?? st}`;
+        }).join(' | ');
+
+        displayAttendance = relevantDomains.map((d: any) => {
+          const dr = (sub.domainReviews || []).find((r: any) => r.domainId.toString() === d._id.toString());
+          const st = dr ? dr.status : (sub.status || 'PENDING');
+          const att = dr ? dr.attendance : (sub.attendance || 'NOT_MARKED');
+          return st === 'SHORTLISTED' ? `${d.name}: ${ATTENDANCE_LABELS[att] ?? att}` : null;
+        }).filter(Boolean).join(' | ');
+      } else {
+        displayStatus = STATUS_LABELS[sub.status] ?? sub.status;
+        displayAttendance = sub.status === 'SHORTLISTED' ? ATTENDANCE_LABELS[sub.attendance ?? 'NOT_MARKED'] : '';
+      }
+
       return [
         formatIST(sub.submittedAt),
-        STATUS_LABELS[sub.status] ?? sub.status,
-        sub.status === 'SHORTLISTED' ? ATTENDANCE_LABELS[sub.attendance ?? 'NOT_MARKED'] : '',
+        displayStatus,
+        displayAttendance,
         sub.applicantSnapshot?.name,
         sub.applicantSnapshot?.email,
         sub.applicantSnapshot?.passoutYear,
