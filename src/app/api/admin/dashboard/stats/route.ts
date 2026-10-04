@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     }, {} as Record<string, string>);
 
     const submissions = await Submission.find({ applicationId: appId })
-      .select('domainIds status')
+      .select('domainIds status domainReviews')
       .lean();
 
     // 1. How many people applied in how many domains
@@ -54,9 +54,21 @@ export async function GET(request: Request) {
     }
 
     for (const sub of submissions) {
+      // Compute aggregated overall status
+      let aggregatedStatus = sub.status || 'PENDING';
+      
+      if (sub.domainReviews && sub.domainReviews.length > 0) {
+        // If domainReviews exist, calculate derived status
+        const statuses = sub.domainReviews.map((r: any) => r.status);
+        if (statuses.includes('SHORTLISTED')) aggregatedStatus = 'SHORTLISTED';
+        else if (statuses.includes('REVIEW_LATER')) aggregatedStatus = 'REVIEW_LATER';
+        else if (statuses.includes('PENDING')) aggregatedStatus = 'PENDING';
+        else if (statuses.every(s => s === 'REJECTED')) aggregatedStatus = 'REJECTED';
+      }
+
       // Total selection ratios based on overall submission status
-      if (sub.status) {
-        statusCounts[sub.status] = (statusCounts[sub.status] || 0) + 1;
+      if (aggregatedStatus) {
+        statusCounts[aggregatedStatus] = (statusCounts[aggregatedStatus] || 0) + 1;
       }
       
       // Domain counts
@@ -65,10 +77,18 @@ export async function GET(request: Request) {
           const didStr = dId.toString();
           if (domainCounts[didStr] !== undefined) {
             domainCounts[didStr]++;
-            // In a simplified way, if they selected a domain, we count their overall status towards it
-            // Or ideally, we look at their domain-specific history, but overall status is a good approximation for the chart
-            if (sub.status) {
-              domainStatusCounts[didStr][sub.status]++;
+            
+            // Check domainReviews first for the specific status
+            let dStatus = sub.status;
+            if (sub.domainReviews) {
+              const review = sub.domainReviews.find((r: any) => r.domainId.toString() === didStr);
+              if (review) {
+                dStatus = review.status;
+              }
+            }
+            
+            if (dStatus) {
+              domainStatusCounts[didStr][dStatus]++;
             }
           }
         }
