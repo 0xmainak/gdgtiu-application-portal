@@ -268,34 +268,30 @@ export default function ReviewDashboard({ params }: { params: Promise<{ id: stri
                   <p className="text-stone-500 mt-1 text-sm md:text-base truncate">
                     {sub.applicantSnapshot?.email} <span className="hidden sm:inline">·</span><span className="sm:hidden"><br/></span> Passout {sub.applicantSnapshot?.passoutYear}
                   </p>
-                  {sub.domainIds?.length > 0 && (
-                    <p className="text-xs md:text-sm font-medium text-amber-700 bg-amber-50 inline-block px-3 py-1 rounded-full border border-amber-100 mt-3 break-words max-w-full">
-                      Teams: {sub.domainIds.map((d: any) => d.name).join(', ')}
-                    </p>
-                  )}
+                  {/* Removed redundant Teams pill here since we show individual team chips on the right */}
                 </div>
-                <div className="text-sm text-stone-500 text-left sm:text-right shrink-0 flex flex-col items-start sm:items-end gap-2 w-full sm:w-auto mt-2 sm:mt-0 border-t sm:border-t-0 pt-3 sm:pt-0 border-[#EBEAE4]">
-                  <p className="mb-1 md:mb-2 text-xs md:text-sm">Submitted {new Date(sub.submittedAt).toLocaleString('en-IN')}</p>
+                <div className="text-sm text-stone-500 text-left sm:text-right shrink-0 flex flex-col items-start sm:items-end gap-2 w-full sm:max-w-md lg:max-w-xl mt-2 sm:mt-0 border-t sm:border-t-0 pt-3 sm:pt-0 border-[#EBEAE4]">
+                  <p className="mb-2 text-xs md:text-sm">Submitted {new Date(sub.submittedAt).toLocaleString('en-IN')}</p>
                   
                   {sub.domainIds && sub.domainIds.length > 0 ? (
-                    (() => {
-                      const { statuses, attendances } = getDomainStatuses(sub);
-                      return sub.domainIds.map((d: any) => (
-                         <div key={d._id} className="flex flex-col items-start sm:items-end border border-[#EBEAE4] bg-[#FDFCF7] p-2 md:p-3 rounded-lg w-full mb-2 shadow-sm">
-                           <span className="text-xs font-bold text-stone-700 mb-1.5 md:mb-2">{d.name}</span>
-                           <div className="flex flex-wrap justify-start sm:justify-end gap-1.5 md:gap-2">
-                             <span className={`inline-block px-2 py-1 rounded-full text-[10px] md:text-xs font-semibold ${STATUS_STYLES[statuses[d._id]] ?? ''}`}>
-                               {STATUS_LABELS[statuses[d._id]] ?? statuses[d._id]}
-                             </span>
-                             {statuses[d._id] === 'SHORTLISTED' && (
-                               <span className={`inline-block px-2 py-1 rounded-full text-[10px] md:text-xs font-semibold ${ATTENDANCE_STYLES[attendances[d._id] ?? 'NOT_MARKED'].cls}`}>
-                                 {ATTENDANCE_STYLES[attendances[d._id] ?? 'NOT_MARKED'].label}
-                               </span>
-                             )}
-                           </div>
-                         </div>
-                      ));
-                    })()
+                    <div className="flex flex-wrap justify-start sm:justify-end gap-2 w-full">
+                      {(() => {
+                        const { statuses, attendances } = getDomainStatuses(sub);
+                        return sub.domainIds.map((d: any) => (
+                          <div key={d._id} className="flex items-center gap-1.5 border border-[#EBEAE4] bg-white px-2.5 py-1.5 rounded-lg shadow-sm hover:shadow-md transition-shadow">
+                            <span className="text-xs font-bold text-stone-700">{d.name}</span>
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase ${STATUS_STYLES[statuses[d._id]] ?? ''}`}>
+                              {STATUS_LABELS[statuses[d._id]] ?? statuses[d._id]}
+                            </span>
+                            {statuses[d._id] === 'SHORTLISTED' && (
+                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase ${ATTENDANCE_STYLES[attendances[d._id] ?? 'NOT_MARKED'].cls}`}>
+                                  {ATTENDANCE_STYLES[attendances[d._id] ?? 'NOT_MARKED'].label}
+                                </span>
+                            )}
+                          </div>
+                        ));
+                      })()}
+                    </div>
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       <span className={`inline-block mt-1 md:mt-2 px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_STYLES[sub.status] ?? ''}`}>
