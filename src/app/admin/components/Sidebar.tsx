@@ -33,7 +33,7 @@ export default function Sidebar({ userRole, isReportAdmin, isAdmin }: { userRole
   };
 
   const navItems = [
-    { name: 'Dashboard', href: '/admin', icon: LayoutDashboard, show: userRole === 'superadmin' || isAdmin, exact: true },
+    { name: 'Dashboard', href: '/admin', icon: LayoutDashboard, show: true, exact: true },
     { name: 'Applications', href: '/admin/applications', icon: FileText, show: true },
     { name: 'Domains', href: '/admin/domains', icon: Globe, show: userRole === 'superadmin' || isAdmin },
     { name: 'Reports', href: '/admin/reports', icon: BarChart3, show: true },
