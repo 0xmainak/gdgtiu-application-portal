@@ -13,6 +13,7 @@ export interface IApplication extends Document {
   createdBy: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
+  whatsappGroupLink?: string;
 }
 
 const ApplicationSchema = new Schema<IApplication>(
@@ -26,6 +27,7 @@ const ApplicationSchema = new Schema<IApplication>(
     startAt: { type: Date, required: true },
     endAt: { type: Date, required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    whatsappGroupLink: { type: String },
   },
   { timestamps: true }
 );

@@ -18,7 +18,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   try {
     const { id } = await params;
     const body = await request.json();
-    const { title, description, domainIds, startAt, endAt, fields } = body;
+    const { title, description, domainIds, startAt, endAt, fields, whatsappGroupLink } = body;
     const app = await ApplicationService.updateApplication(
       id,
       title,
@@ -26,7 +26,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       domainIds || [],
       new Date(startAt),
       new Date(endAt),
-      fields || []
+      fields || [],
+      whatsappGroupLink
     );
     return NextResponse.json({ success: true, app });
   } catch (error: any) {

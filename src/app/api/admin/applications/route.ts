@@ -44,7 +44,8 @@ export async function POST(request: Request) {
       body.domainIds,
       new Date(body.startAt),
       new Date(body.endAt),
-      body.fields
+      body.fields,
+      body.whatsappGroupLink
     );
 
     return NextResponse.json(app);

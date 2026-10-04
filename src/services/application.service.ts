@@ -7,7 +7,7 @@ import { ApplicationField } from '@/types';
 import { Types } from 'mongoose';
 
 export class ApplicationService {
-  static async createApplication(title: string, description: string, domainIds: string[], startAt: Date, endAt: Date, fields: ApplicationField[]) {
+  static async createApplication(title: string, description: string, domainIds: string[], startAt: Date, endAt: Date, fields: ApplicationField[], whatsappGroupLink?: string) {
     const { user } = await requireAdmin();
     
     await dbConnect();
@@ -38,6 +38,7 @@ export class ApplicationService {
       status: 'PUBLISHED',
       startAt,
       endAt,
+      whatsappGroupLink,
       currentVersion: 1,
       createdBy: createdBy || new Types.ObjectId(),
     });
@@ -60,7 +61,7 @@ export class ApplicationService {
     return app;
   }
 
-  static async updateApplication(id: string, title: string, description: string, domainIds: string[], startAt: Date, endAt: Date, fields: ApplicationField[]) {
+  static async updateApplication(id: string, title: string, description: string, domainIds: string[], startAt: Date, endAt: Date, fields: ApplicationField[], whatsappGroupLink?: string) {
     const { user } = await requireAdmin();
     
     await dbConnect();
@@ -96,6 +97,9 @@ export class ApplicationService {
     app.domainIds = domainIds as unknown as Types.ObjectId[];
     app.startAt = startAt;
     app.endAt = endAt;
+    if (whatsappGroupLink !== undefined) {
+      app.whatsappGroupLink = whatsappGroupLink;
+    }
     app.currentVersion = nextVersion;
 
     await app.save();

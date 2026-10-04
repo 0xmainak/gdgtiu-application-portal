@@ -16,7 +16,7 @@ type Submission = {
   status: string;
   submittedAt: string;
   reviewedAt?: string;
-  applicationId?: { _id: string; title: string } | null;
+  applicationId?: { _id: string; title: string; whatsappGroupLink?: string } | null;
   domainIds?: { _id: string; name: string }[];
   domainReviews?: {
     domainId: string;
@@ -141,6 +141,8 @@ function SubmissionCard({ sub }: { sub: Submission }) {
     return sub.status || 'PENDING';
   };
 
+  const isShortlistedInAnyDomain = sub.domainIds?.some((d) => getDomainStatus(d._id) === 'SHORTLISTED') || sub.status === 'SHORTLISTED';
+
   return (
     <li className="rounded-[24px] border border-white/5 bg-[#181a20] p-6 sm:p-7 shadow-2xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -194,6 +196,20 @@ function SubmissionCard({ sub }: { sub: Submission }) {
       </ol>
 
       <p className="mt-6 rounded-lg bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{meta.description}</p>
+      
+      {isShortlistedInAnyDomain && sub.applicationId?.whatsappGroupLink && (
+        <div className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4">
+          <h3 className="font-semibold text-emerald-500 mb-1">WhatsApp Group for Shortlisted Candidates</h3>
+          <p className="text-sm text-muted-foreground mb-3">
+            Congratulations on being shortlisted! Please join our WhatsApp group for further updates.
+          </p>
+          <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+            <a href={sub.applicationId.whatsappGroupLink} target="_blank" rel="noopener noreferrer">
+              Join WhatsApp Group
+            </a>
+          </Button>
+        </div>
+      )}
     </li>
   );
 }

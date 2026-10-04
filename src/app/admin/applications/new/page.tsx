@@ -116,6 +116,7 @@ export default function NewApplicationPage() {
   const [description, setDescription] = useState('');
   const [startAt, setStartAt] = useState('');
   const [endAt, setEndAt] = useState('');
+  const [whatsappGroupLink, setWhatsappGroupLink] = useState('');
   const [fields, setFields] = useState<ApplicationField[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
@@ -187,6 +188,7 @@ export default function NewApplicationPage() {
           domainIds: [], // empty = open to every team
           startAt: new Date(startAt).toISOString(),
           endAt: new Date(endAt).toISOString(),
+          whatsappGroupLink: whatsappGroupLink || undefined,
           fields: fields.map((f, i) => ({
             ...f,
             order: i,
@@ -237,6 +239,10 @@ export default function NewApplicationPage() {
               <label className="block text-sm font-medium text-gray-700" htmlFor="app-end">Closes at</label>
               <input id="app-end" type="datetime-local" required value={endAt} onChange={(e) => setEndAt(e.target.value)} className={inputClass} />
             </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700" htmlFor="app-whatsapp">WhatsApp Group Link (for shortlisted candidates)</label>
+            <input id="app-whatsapp" type="url" value={whatsappGroupLink} onChange={(e) => setWhatsappGroupLink(e.target.value)} placeholder="https://chat.whatsapp.com/..." className={inputClass} />
           </div>
           <p className="text-xs text-gray-500">Open to every team. Applicants choose their teams on the form.</p>
         </div>

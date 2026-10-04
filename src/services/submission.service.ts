@@ -123,7 +123,7 @@ export class SubmissionService {
     await import('@/models/Domain');
     return await Submission.find({ applicantId: user._id || user.id })
       .select('-fieldSnapshot -answers')
-      .populate('applicationId', 'title endAt')
+      .populate('applicationId', 'title endAt whatsappGroupLink')
       .populate('domainIds', 'name')
       .sort({ submittedAt: -1 });
   }
