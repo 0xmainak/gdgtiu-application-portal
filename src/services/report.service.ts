@@ -219,6 +219,95 @@ export class ReportService {
     const { header, rows } = await this.buildRows(filters, auth);
     await this.audit('csv', filters, rows.length, auth.user);
     // BOM so Excel opens UTF-8 names correctly
-    return `﻿${stringify([header, ...rows])}`;
+    return `\uFEFF${stringify([header, ...rows])}`;
+  }
+
+  static async generateWhatsAppText(filters: ReportFilters = {}) {
+    const auth = await requireReportAccess();
+    await dbConnect();
+    await import('@/models/Domain');
+    await import('@/models/Application');
+
+    const query: Record<string, unknown> = {};
+    if (filters.applicationId && Types.ObjectId.isValid(filters.applicationId)) {
+      query.applicationId = filters.applicationId;
+    }
+
+    let scopedDomains: string[] | null = null;
+    if (!auth.fullAccess) {
+      const allowed = await permissions.getReviewableDomainIds(auth.user, auth.session);
+      if (allowed) {
+        if (filters.domainIds) {
+          const selected = filters.domainIds.split(',').filter(id => Types.ObjectId.isValid(id) && allowed.includes(id));
+          scopedDomains = selected.length > 0 ? selected : allowed;
+        } else {
+          scopedDomains = allowed;
+        }
+      }
+    } else if (filters.domainIds) {
+      const selected = filters.domainIds.split(',').filter(id => Types.ObjectId.isValid(id));
+      if (selected.length > 0) {
+        scopedDomains = selected;
+      }
+    }
+
+    if (scopedDomains && scopedDomains.length > 0) {
+      query.$or = scopedDomains.map(dId => ({
+        $or: [
+          { domainReviews: { $elemMatch: { domainId: dId, status: 'SHORTLISTED' } } },
+          { domainReviews: { $not: { $elemMatch: { domainId: dId } } }, status: 'SHORTLISTED', domainIds: dId }
+        ]
+      }));
+    } else {
+      query.$or = [
+        { domainReviews: { $elemMatch: { status: 'SHORTLISTED' } } },
+        { status: 'SHORTLISTED' }
+      ];
+    }
+
+    const submissions = await Submission.find(query)
+      .populate('domainIds', 'name')
+      .sort({ submittedAt: 1 })
+      .lean();
+
+    const byDomain: Record<string, string[]> = {};
+    for (const sub of submissions) {
+      const name = sub.applicantSnapshot?.name || 'Unknown';
+      let department = 'N/A';
+      for (const field of (sub.fieldSnapshot as ApplicationField[] || [])) {
+        const label = field.label.toLowerCase();
+        if (label.includes('department') || label.includes('branch') || label.includes('stream')) {
+          department = String(sub.answers?.[field.id] || 'N/A');
+          break;
+        }
+      }
+
+      const candidateInfo = `${name} (${department})`;
+
+      const relevantDomains = scopedDomains && scopedDomains.length > 0
+        ? (sub.domainIds || []).filter((d: any) => scopedDomains!.includes(d._id.toString()))
+        : (sub.domainIds || []);
+
+      for (const d of relevantDomains as any[]) {
+        const dr = (sub.domainReviews || []).find((r: any) => r.domainId.toString() === d._id.toString());
+        const st = dr ? dr.status : sub.status;
+        if (st === 'SHORTLISTED') {
+          if (!byDomain[d.name]) byDomain[d.name] = [];
+          byDomain[d.name].push(candidateInfo);
+        }
+      }
+    }
+
+    let text = '';
+    for (const [domain, candidates] of Object.entries(byDomain)) {
+      text += `Shortlisted candidates for ${domain}:\n`;
+      candidates.forEach((c, idx) => {
+        text += `${idx + 1}. ${c}\n`;
+      });
+      text += '\n';
+    }
+
+    await this.audit('whatsapp', filters, submissions.length, auth.user);
+    return text.trim() || 'No shortlisted candidates found.';
   }
 }

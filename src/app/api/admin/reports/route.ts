@@ -37,6 +37,9 @@ export async function GET(request: Request) {
           'Content-Disposition': `attachment; filename="gdg-tiu-submissions-${stamp}.xlsx"`,
         },
       });
+    } else if (format === 'whatsapp') {
+      const text = await ReportService.generateWhatsAppText(filters);
+      return NextResponse.json({ text });
     }
 
     return NextResponse.json({ error: 'Invalid format' }, { status: 400 });
