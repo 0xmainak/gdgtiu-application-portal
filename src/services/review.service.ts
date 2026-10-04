@@ -23,11 +23,11 @@ export class ReviewService {
       throw new Error('Forbidden: Unauthorized Domain');
     }
 
-    return { user, submission };
+    return { user, submission, allowed };
   }
 
   static async markAttendance(submissionId: string, attendance: AttendanceStatus, targetDomainIds?: string[]) {
-    const { user, submission } = await this.loadReviewable(submissionId);
+    const { user, submission, allowed } = await this.loadReviewable(submissionId);
 
     // To check if they are shortlisted, either global status is SHORTLISTED
     // or at least one of the target domains is SHORTLISTED.
@@ -61,6 +61,22 @@ export class ReviewService {
         submission.domainReviews[idx].attendance = attendance;
       }
     }
+
+    // Revert unchecked domains that previously had this attendance
+    if (targetDomainIds && targetDomainIds.length > 0) {
+      const interactableStrs = (submission.domainIds || [])
+        .map(d => d.toString())
+        .filter(dStr => !allowed || allowed.includes(dStr));
+        
+      const unchecked = interactableStrs.filter(id => !targets.includes(id));
+      for (const dId of unchecked) {
+        const idx = submission.domainReviews.findIndex(r => r.domainId.toString() === dId);
+        if (idx !== -1 && submission.domainReviews[idx].attendance === attendance) {
+          submission.domainReviews[idx].attendance = 'NOT_MARKED';
+        }
+      }
+    }
+
     
     // Also update global fallback if no target specified or if all domains are marked
     if (!targetDomainIds || targetDomainIds.length === 0) {
@@ -81,7 +97,7 @@ export class ReviewService {
   }
 
   static async reviewSubmission(submissionId: string, newStatus: ReviewStatus, targetDomainIds?: string[]) {
-    const { user, submission } = await this.loadReviewable(submissionId);
+    const { user, submission, allowed } = await this.loadReviewable(submissionId);
 
     const oldStatus = submission.status;
     const oldVersion = submission.reviewVersion;
@@ -102,6 +118,21 @@ export class ReviewService {
       const idx = domainReviews.findIndex(r => r.domainId.toString() === dId);
       if (idx !== -1) {
         domainReviews[idx].status = newStatus;
+      }
+    }
+
+    // Revert unchecked domains that previously had this status
+    if (targetDomainIds && targetDomainIds.length > 0) {
+      const interactableStrs = (submission.domainIds || [])
+        .map(d => d.toString())
+        .filter(dStr => !allowed || allowed.includes(dStr));
+        
+      const unchecked = interactableStrs.filter(id => !targets.includes(id));
+      for (const dId of unchecked) {
+        const idx = domainReviews.findIndex(r => r.domainId.toString() === dId);
+        if (idx !== -1 && domainReviews[idx].status === newStatus) {
+          domainReviews[idx].status = 'PENDING';
+        }
       }
     }
 
