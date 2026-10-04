@@ -80,32 +80,31 @@ export default function DashboardCharts() {
           <div className="bg-white p-6 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.05)] border border-[#EBEAE4]">
             <h4 className="text-base font-semibold text-stone-800 mb-4 text-center">Applications per Team/Domain</h4>
             {stats.domainAppliedChartData.length > 0 ? (
-              <div className="h-72">
+              <div className="h-96">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={stats.domainAppliedChartData}
                       cx="50%"
                       cy="50%"
-                      outerRadius={80}
-                      innerRadius={50}
+                      outerRadius={100}
+                      innerRadius={60}
                       paddingAngle={2}
                       dataKey="count"
-                      label={({ name, percent }: any) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
-                      labelLine={false}
+                      nameKey="name"
                     >
                       {stats.domainAppliedChartData.map((entry: any, index: number) => {
-                        const colors = ['#f59e0b', '#3b82f6', '#10b981', '#6366f1', '#ec4899', '#14b8a6', '#f43f5e', '#8b5cf6'];
+                        const colors = ['#f59e0b', '#3b82f6', '#10b981', '#6366f1', '#ec4899', '#14b8a6', '#f43f5e', '#8b5cf6', '#d946ef', '#0ea5e9', '#84cc16', '#f97316'];
                         return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />;
                       })}
                     </Pie>
                     <RechartsTooltip formatter={(value: any) => [`${value} applicants`, 'Count']} />
-                    <Legend />
+                    <Legend layout="horizontal" verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', paddingBottom: '10px' }} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="h-72 flex items-center justify-center text-stone-400">No domain data available</div>
+              <div className="h-96 flex items-center justify-center text-stone-400">No domain data available</div>
             )}
           </div>
 
@@ -113,29 +112,28 @@ export default function DashboardCharts() {
           <div className="bg-white p-6 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.05)] border border-[#EBEAE4]">
             <h4 className="text-base font-semibold text-stone-800 mb-4 text-center">Overall Selection Status</h4>
             {stats.overallStatusChartData.length > 0 ? (
-              <div className="h-72">
+              <div className="h-96">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={stats.overallStatusChartData}
                       cx="50%"
                       cy="50%"
-                      outerRadius={90}
+                      outerRadius={110}
                       dataKey="value"
-                      label={({ name, percent }: any) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
-                      labelLine={false}
+                      nameKey="name"
                     >
                       {stats.overallStatusChartData.map((entry: any, index: number) => (
                         <Cell key={`cell-${index}`} fill={entry.fill} />
                       ))}
                     </Pie>
                     <RechartsTooltip formatter={(value: any) => [`${value} applicants`, 'Count']} />
-                    <Legend />
+                    <Legend layout="horizontal" verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', paddingBottom: '10px' }} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="h-72 flex items-center justify-center text-stone-400">No status data available</div>
+              <div className="h-96 flex items-center justify-center text-stone-400">No status data available</div>
             )}
           </div>
 
@@ -143,14 +141,22 @@ export default function DashboardCharts() {
           <div className="bg-white p-6 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.05)] border border-[#EBEAE4] lg:col-span-2">
             <h4 className="text-base font-semibold text-stone-800 mb-6">Selection Status by Team</h4>
             {stats.domainStatusChartData.length > 0 ? (
-              <div className="h-80">
+              <div className="h-96">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={stats.domainStatusChartData} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
+                  <BarChart data={stats.domainStatusChartData} margin={{ top: 20, right: 30, left: 0, bottom: 60 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EBEAE4" />
-                    <XAxis dataKey="name" tick={{ fill: '#78716c', fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <XAxis 
+                      dataKey="name" 
+                      tick={{ fill: '#78716c', fontSize: 11 }} 
+                      axisLine={false} 
+                      tickLine={false}
+                      angle={-45}
+                      textAnchor="end"
+                      interval={0}
+                    />
                     <YAxis tick={{ fill: '#78716c', fontSize: 12 }} axisLine={false} tickLine={false} />
                     <RechartsTooltip cursor={{ fill: '#f8f7f2' }} />
-                    <Legend wrapperStyle={{ paddingTop: '20px' }} />
+                    <Legend wrapperStyle={{ paddingTop: '20px' }} verticalAlign="top" />
                     <Bar dataKey="Shortlisted" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} />
                     <Bar dataKey="Review Later" stackId="a" fill="#f59e0b" radius={[0, 0, 0, 0]} />
                     <Bar dataKey="Pending" stackId="a" fill="#6b7280" radius={[0, 0, 0, 0]} />
@@ -159,7 +165,7 @@ export default function DashboardCharts() {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="h-80 flex items-center justify-center text-stone-400">No domain status data available</div>
+              <div className="h-96 flex items-center justify-center text-stone-400">No domain status data available</div>
             )}
           </div>
         </div>
