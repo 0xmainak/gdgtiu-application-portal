@@ -18,6 +18,25 @@ type Submission = {
   reviewedAt?: string;
   applicationId?: { _id: string; title: string } | null;
   domainIds?: { _id: string; name: string }[];
+  domainReviews?: {
+    domainId: string;
+    status: string;
+    attendance: string;
+  }[];
+};
+
+const DOMAIN_STATUS_STYLES: Record<string, string> = {
+  PENDING: 'bg-[#1c1e26] text-muted-foreground border-white/10',
+  REVIEW_LATER: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+  SHORTLISTED: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+  REJECTED: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+};
+
+const DOMAIN_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'In review',
+  REVIEW_LATER: 'Review later',
+  SHORTLISTED: 'Shortlisted',
+  REJECTED: 'Not selected',
 };
 
 // Where each status sits on the submitted → review → decision track
@@ -112,6 +131,16 @@ function SubmissionCard({ sub }: { sub: Submission }) {
     { label: rejected ? 'Not selected' : stage >= 2 ? 'Shortlisted' : 'Decision', date: stage >= 2 ? sub.reviewedAt : undefined },
   ];
 
+  const getDomainStatus = (domainId: string) => {
+    if (sub.domainReviews) {
+      const review = sub.domainReviews.find((r) => 
+        r.domainId === domainId || (r.domainId as any)._id === domainId || String(r.domainId) === domainId
+      );
+      if (review) return review.status;
+    }
+    return sub.status || 'PENDING';
+  };
+
   return (
     <li className="rounded-[24px] border border-white/5 bg-[#181a20] p-6 sm:p-7 shadow-2xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -126,11 +155,16 @@ function SubmissionCard({ sub }: { sub: Submission }) {
 
       {sub.domainIds && sub.domainIds.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Teams applied for">
-          {sub.domainIds.map((d) => (
-            <li key={d._id} className="rounded-md border border-white/10 bg-[#1c1e26] px-2 py-0.5 text-xs">
-              {d.name}
-            </li>
-          ))}
+          {sub.domainIds.map((d) => {
+            const domainStatus = getDomainStatus(d._id);
+            return (
+              <li key={d._id} className={cn("rounded-md border px-2 py-0.5 text-xs flex items-center gap-1.5", DOMAIN_STATUS_STYLES[domainStatus] || DOMAIN_STATUS_STYLES.PENDING)}>
+                <span>{d.name}</span>
+                <span className="h-1 w-1 rounded-full bg-current opacity-50" />
+                <span className="font-semibold uppercase tracking-wider text-[10px]">{DOMAIN_STATUS_LABELS[domainStatus] || domainStatus}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
 
