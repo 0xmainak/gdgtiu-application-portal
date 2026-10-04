@@ -3,11 +3,11 @@ import { Domain } from '@/models/Domain';
 import { DomainMembership } from '@/models/DomainMembership';
 import { User } from '@/models/User';
 import { AuditLog } from '@/models/AuditLog';
-import { requireSuperadmin } from '@/lib/auth/guards';
+import { requireAdmin } from '@/lib/auth/guards';
 
 export class DomainService {
   static async createDomain(name: string, categoryId: string, description?: string) {
-    const session = await requireSuperadmin();
+    const { user } = await requireAdmin();
     await dbConnect();
 
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -17,6 +17,7 @@ export class DomainService {
       action: 'DOMAIN_CREATED',
       entityType: 'DOMAIN',
       entityId: domain._id,
+      actorId: user._id || user.id,
       metadata: { name, slug, categoryId }
     });
     
@@ -67,14 +68,14 @@ export class DomainService {
   }
 
   static async getDomains() {
-    await requireSuperadmin();
+    await requireAdmin();
     await dbConnect();
     
     return await Domain.find().sort({ name: 1 });
   }
 
-  static async addMember(domainId: string, email: string, isLead: boolean = false, isReportAdmin: boolean = false) {
-    await requireSuperadmin();
+  static async addMember(domainId: string, email: string) {
+    const { user: adminUser } = await requireAdmin();
     await dbConnect();
 
     const emailNormalized = email.toLowerCase().trim();
@@ -84,17 +85,13 @@ export class DomainService {
       user = await User.create({
         email,
         emailNormalized,
-        onboardingCompleted: false,
-        reportAdmin: isReportAdmin
+        onboardingCompleted: false
       });
-    } else if (isReportAdmin && !user.reportAdmin) {
-      user.reportAdmin = true;
-      await user.save();
     }
 
     const membership = await DomainMembership.findOneAndUpdate(
       { userId: user._id || user.id, domainId },
-      { isLead },
+      {},
       { upsert: true, new: true }
     );
 
@@ -102,20 +99,21 @@ export class DomainService {
       action: 'DOMAIN_MEMBER_ADDED',
       entityType: 'DOMAIN_MEMBERSHIP',
       entityId: membership._id,
-      metadata: { userId: user._id, domainId, isLead }
+      actorId: adminUser._id || adminUser.id,
+      metadata: { userId: user._id, domainId }
     });
 
     return membership;
   }
 
   static async getDomain(id: string) {
-    await requireSuperadmin();
+    await requireAdmin();
     await dbConnect();
     return await Domain.findById(id);
   }
 
   static async updateDomain(id: string, updates: { name?: string; description?: string }) {
-    await requireSuperadmin();
+    await requireAdmin();
     await dbConnect();
 
     const data: any = { ...updates };
@@ -128,14 +126,14 @@ export class DomainService {
   }
 
   static async getMembers(domainId: string) {
-    await requireSuperadmin();
+    await requireAdmin();
     await dbConnect();
     
     return await DomainMembership.find({ domainId }).populate('userId');
   }
 
   static async removeMember(domainId: string, userId: string) {
-    await requireSuperadmin();
+    await requireAdmin();
     await dbConnect();
 
     await DomainMembership.findOneAndDelete({ domainId, userId });
@@ -143,7 +141,7 @@ export class DomainService {
   }
 
   static async deleteDomain(id: string) {
-    const session = await requireSuperadmin();
+    const { user } = await requireAdmin();
     await dbConnect();
 
     const { Application } = await import('@/models/Application');
@@ -167,6 +165,7 @@ export class DomainService {
       action: 'DOMAIN_DELETED',
       entityType: 'DOMAIN',
       entityId: domain._id,
+      actorId: user._id || user.id,
       metadata: { name: domain.name }
     });
 

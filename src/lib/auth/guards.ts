@@ -53,17 +53,41 @@ export async function requireSuperadmin() {
   return session;
 }
 
+export async function requireAdmin() {
+  const { user, session } = await requireAuth();
+  if (session.role === 'superadmin' || user.isAdmin) {
+    return { user, session };
+  }
+  throw new Error('Forbidden: Requires Admin');
+}
+
 export async function requireReportAdmin() {
   const { user, session } = await requireAuth();
-  if (session.role === 'superadmin' || user.reportAdmin) {
+  if (session.role === 'superadmin' || user.isAdmin || user.reportAdmin) {
     return { user, session };
   }
   throw new Error('Forbidden: Requires Report Admin');
 }
 
+export async function requireReportAccess() {
+  const { user, session } = await requireAuth();
+  if (session.role === 'superadmin' || user.isAdmin || user.reportAdmin) {
+    return { user, session, fullAccess: true };
+  }
+  
+  const { DomainMembership } = await import('@/models/DomainMembership');
+  const membershipCount = await DomainMembership.countDocuments({ userId: user._id || user.id });
+  
+  if (membershipCount > 0) {
+    return { user, session, fullAccess: false };
+  }
+
+  throw new Error('Forbidden: Requires Report Access');
+}
+
 export async function requireAdminPanelAccess() {
   const { user, session } = await requireOnboarding();
-  if (session.role === 'superadmin' || user.reportAdmin) {
+  if (session.role === 'superadmin' || user.isAdmin || user.reportAdmin) {
     return { user, session };
   }
 

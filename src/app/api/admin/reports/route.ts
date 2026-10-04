@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     const format = url.searchParams.get('format') || 'csv';
     const filters = {
       applicationId: url.searchParams.get('applicationId') || undefined,
-      domainId: url.searchParams.get('domainId') || undefined,
+      domainIds: url.searchParams.get('domainIds') || undefined,
       status: url.searchParams.get('status') || undefined,
       attendance: url.searchParams.get('attendance') || undefined,
     };

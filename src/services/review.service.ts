@@ -1,4 +1,5 @@
 import dbConnect from '@/lib/db/mongoose';
+import { Types } from 'mongoose';
 import { Submission } from '@/models/Submission';
 import { ReviewEvent } from '@/models/ReviewEvent';
 import { AuditLog } from '@/models/AuditLog';
@@ -25,7 +26,7 @@ export class ReviewService {
     return { user, submission };
   }
 
-  static async markAttendance(submissionId: string, attendance: AttendanceStatus) {
+  static async markAttendance(submissionId: string, attendance: AttendanceStatus, targetDomainIds?: string[]) {
     const { user, submission } = await this.loadReviewable(submissionId);
 
     if (submission.status !== 'SHORTLISTED') {
@@ -43,13 +44,13 @@ export class ReviewService {
       entityType: 'SUBMISSION',
       entityId: submission._id,
       actorId: user._id || user.id,
-      metadata: { previous, attendance },
+      metadata: { previous, attendance, domainIds: targetDomainIds },
     });
 
     return submission;
   }
 
-  static async reviewSubmission(submissionId: string, newStatus: ReviewStatus) {
+  static async reviewSubmission(submissionId: string, newStatus: ReviewStatus, targetDomainIds?: string[]) {
     const { user, submission } = await this.loadReviewable(submissionId);
 
     const oldStatus = submission.status;
@@ -78,6 +79,7 @@ export class ReviewService {
       reviewerId: user._id || user.id,
       previousStatus: oldStatus,
       newStatus,
+      domainIds: targetDomainIds as unknown as Types.ObjectId[],
     });
 
     await AuditLog.create({
@@ -85,7 +87,7 @@ export class ReviewService {
       entityType: 'SUBMISSION',
       entityId: submission._id,
       actorId: user._id || user.id,
-      metadata: { previousStatus: oldStatus, newStatus }
+      metadata: { previousStatus: oldStatus, newStatus, domainIds: targetDomainIds }
     });
 
     return updated;

@@ -6,7 +6,7 @@ import { Types } from 'mongoose';
 
 export async function requireDomainAccess(user: IUser, session: any, domainId: string | Types.ObjectId): Promise<boolean> {
   if (session.role === 'superadmin') return true;
-  if (user.reportAdmin) return true;
+  if (user.isAdmin) return true;
 
   await dbConnect();
   const membership = await DomainMembership.findOne({
@@ -23,7 +23,7 @@ export async function requireDomainAccess(user: IUser, session: any, domainId: s
 
 export async function requireApplicationAccess(user: IUser, session: any, applicationId: string | Types.ObjectId): Promise<boolean> {
   if (session.role === 'superadmin') return true;
-  if (user.reportAdmin) return true;
+  if (user.isAdmin) return true;
 
   await dbConnect();
   const app = await Application.findById(applicationId).select('domainIds');
@@ -56,7 +56,7 @@ export async function requireApplicationAccess(user: IUser, session: any, applic
  * `null` means every domain (superadmin / report admin); team members only get their own domains.
  */
 export async function getReviewableDomainIds(user: IUser, session: any): Promise<string[] | null> {
-  if (session.role === 'superadmin' || user.reportAdmin) return null;
+  if (session.role === 'superadmin' || user.isAdmin) return null;
   await dbConnect();
   const memberships = await DomainMembership.find({ userId: user._id || user.id }).select('domainId');
   return memberships.map((m) => m.domainId.toString());
@@ -64,7 +64,7 @@ export async function getReviewableDomainIds(user: IUser, session: any): Promise
 
 export async function requireReviewer(user: IUser, session: any): Promise<boolean> {
   if (session.role === 'superadmin') return true;
-  if (user.reportAdmin) return true;
+  if (user.isAdmin) return true;
 
   await dbConnect();
   const memberships = await DomainMembership.find({ userId: user._id || user.id });

@@ -14,7 +14,7 @@ export async function GET() {
     await import('@/models/Domain');
     await import('@/models/DomainCategory');
 
-    if (session.role === 'superadmin' || user.reportAdmin) {
+    if (session.role === 'superadmin' || user.isAdmin) {
       apps = await Application.find().populate('domainIds').sort({ createdAt: -1 });
     } else {
       // Domain leads should be able to see all applications because applications are now global
@@ -31,7 +31,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { user, session } = await requireAuth();
-    if (session.role !== 'superadmin') {
+    if (session.role !== 'superadmin' && !user.isAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

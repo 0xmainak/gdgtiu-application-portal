@@ -1,13 +1,14 @@
 import dbConnect from '@/lib/db/mongoose';
 import { Submission } from '@/models/Submission';
 import { AuditLog } from '@/models/AuditLog';
-import { requireReportAdmin } from '@/lib/auth/guards';
+import { requireReportAccess } from '@/lib/auth/guards';
+import * as permissions from '@/lib/auth/permissions';
 import { Workbook } from 'exceljs';
 import { stringify } from 'csv-stringify/sync';
 import { ApplicationField } from '@/types';
 import { Types } from 'mongoose';
 
-export type ReportFilters = { applicationId?: string; domainId?: string; status?: string; attendance?: string };
+export type ReportFilters = { applicationId?: string; domainIds?: string; status?: string; attendance?: string };
 
 const STATUS_LABELS: Record<string, string> = {
   PENDING: 'Pending',
@@ -36,14 +37,30 @@ function safeCell(value: unknown): string | number {
 
 export class ReportService {
   /** One row per submission; answer columns are the union of every form field seen (by label). */
-  private static async buildRows(filters: ReportFilters) {
+  private static async buildRows(filters: ReportFilters, auth: { user: any, session: any, fullAccess: boolean }) {
     await dbConnect();
     await import('@/models/Domain');
     await import('@/models/Application');
 
     const query: Record<string, unknown> = {};
     if (filters.applicationId && Types.ObjectId.isValid(filters.applicationId)) query.applicationId = filters.applicationId;
-    if (filters.domainId && Types.ObjectId.isValid(filters.domainId)) query.domainIds = filters.domainId;
+    
+    if (!auth.fullAccess) {
+      const allowed = await permissions.getReviewableDomainIds(auth.user, auth.session);
+      if (allowed) {
+        if (filters.domainIds) {
+          const selected = filters.domainIds.split(',').filter(id => Types.ObjectId.isValid(id) && allowed.includes(id));
+          query.domainIds = { $in: selected.length > 0 ? selected : allowed };
+        } else {
+          query.domainIds = { $in: allowed };
+        }
+      }
+    } else if (filters.domainIds) {
+      const selected = filters.domainIds.split(',').filter(id => Types.ObjectId.isValid(id));
+      if (selected.length > 0) {
+        query.domainIds = { $in: selected };
+      }
+    }
     if (filters.status && STATUS_LABELS[filters.status]) query.status = filters.status;
     if (filters.attendance === 'ATTENDED' || filters.attendance === 'NO_SHOW') query.attendance = filters.attendance;
     else if (filters.attendance === 'NOT_MARKED') query.attendance = { $nin: ['ATTENDED', 'NO_SHOW'] };
@@ -85,8 +102,7 @@ export class ReportService {
     return { header, rows };
   }
 
-  private static async audit(format: string, filters: ReportFilters, count: number) {
-    const { user } = await requireReportAdmin();
+  private static async audit(format: string, filters: ReportFilters, count: number, user: any) {
     await AuditLog.create({
       action: 'REPORT_EXPORTED',
       entityType: 'REPORT',
@@ -96,9 +112,9 @@ export class ReportService {
   }
 
   static async exportXLSX(filters: ReportFilters = {}) {
-    await requireReportAdmin();
-    const { header, rows } = await this.buildRows(filters);
-    await this.audit('xlsx', filters, rows.length);
+    const auth = await requireReportAccess();
+    const { header, rows } = await this.buildRows(filters, auth);
+    await this.audit('xlsx', filters, rows.length, auth.user);
 
     const wb = new Workbook();
     const ws = wb.addWorksheet('Submissions', { views: [{ state: 'frozen', ySplit: 1 }] });
@@ -114,9 +130,9 @@ export class ReportService {
   }
 
   static async exportCSV(filters: ReportFilters = {}) {
-    await requireReportAdmin();
-    const { header, rows } = await this.buildRows(filters);
-    await this.audit('csv', filters, rows.length);
+    const auth = await requireReportAccess();
+    const { header, rows } = await this.buildRows(filters, auth);
+    await this.audit('csv', filters, rows.length, auth.user);
     // BOM so Excel opens UTF-8 names correctly
     return `﻿${stringify([header, ...rows])}`;
   }

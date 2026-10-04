@@ -14,8 +14,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const { email, isLead, isReportAdmin } = await request.json();
-    const member = await DomainService.addMember(id, email, isLead, isReportAdmin);
+    const { email } = await request.json();
+    const member = await DomainService.addMember(id, email);
     return NextResponse.json(member);
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 400 });

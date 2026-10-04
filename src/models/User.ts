@@ -8,6 +8,7 @@ export interface IUser extends Document {
   passoutYear?: number;
   onboardingCompleted: boolean;
   reportAdmin: boolean;
+  isAdmin: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -20,6 +21,7 @@ const UserSchema = new Schema<IUser>(
     passoutYear: { type: Number },
     onboardingCompleted: { type: Boolean, default: false },
     reportAdmin: { type: Boolean, default: false },
+    isAdmin: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

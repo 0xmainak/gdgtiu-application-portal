@@ -12,13 +12,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     const { id } = await params;
-    const { status } = await request.json();
+    const { status, domainIds } = await request.json();
     
     if (!['PENDING', 'SHORTLISTED', 'REJECTED', 'REVIEW_LATER'].includes(status)) {
       return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
     }
 
-    const updated = await ReviewService.reviewSubmission(id, status as any);
+    const updated = await ReviewService.reviewSubmission(id, status as any, domainIds);
     return NextResponse.json(updated);
   } catch (error: any) {
     if (error.message === 'REVIEW_CONFLICT') {

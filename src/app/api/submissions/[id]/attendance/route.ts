@@ -12,13 +12,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     const { id } = await params;
-    const { attendance } = await request.json();
+    const { attendance, domainIds } = await request.json();
 
     if (!['NOT_MARKED', 'ATTENDED', 'NO_SHOW'].includes(attendance)) {
       return NextResponse.json({ error: 'Invalid attendance value' }, { status: 400 });
     }
 
-    const updated = await ReviewService.markAttendance(id, attendance);
+    const updated = await ReviewService.markAttendance(id, attendance, domainIds);
     return NextResponse.json(updated);
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 400 });

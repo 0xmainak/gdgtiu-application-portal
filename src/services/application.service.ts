@@ -2,14 +2,13 @@ import dbConnect from '@/lib/db/mongoose';
 import { Application } from '@/models/Application';
 import { ApplicationVersion } from '@/models/ApplicationVersion';
 import { AuditLog } from '@/models/AuditLog';
-import { requireSuperadmin, requireAuth } from '@/lib/auth/guards';
+import { requireAdmin, requireAuth } from '@/lib/auth/guards';
 import { ApplicationField } from '@/types';
 import { Types } from 'mongoose';
 
 export class ApplicationService {
   static async createApplication(title: string, description: string, domainIds: string[], startAt: Date, endAt: Date, fields: ApplicationField[]) {
-    const { user, session } = await requireAuth();
-    if (session.role !== 'superadmin') throw new Error('Forbidden');
+    const { user } = await requireAdmin();
     
     await dbConnect();
 
@@ -54,6 +53,7 @@ export class ApplicationService {
       action: 'APPLICATION_CREATED',
       entityType: 'APPLICATION',
       entityId: app._id,
+      actorId: createdBy,
       metadata: { title, slug, domainIds }
     });
 
@@ -61,8 +61,7 @@ export class ApplicationService {
   }
 
   static async updateApplication(id: string, title: string, description: string, domainIds: string[], startAt: Date, endAt: Date, fields: ApplicationField[]) {
-    const { user, session } = await requireAuth();
-    if (session.role !== 'superadmin') throw new Error('Forbidden');
+    const { user } = await requireAdmin();
     
     await dbConnect();
 
@@ -105,6 +104,7 @@ export class ApplicationService {
       action: 'APPLICATION_UPDATED',
       entityType: 'APPLICATION',
       entityId: app._id,
+      actorId: createdBy,
       metadata: { title, version: nextVersion, domainIds }
     });
 
@@ -112,10 +112,19 @@ export class ApplicationService {
   }
 
   static async updateApplicationStatus(id: string, status: string) {
-    const session = await requireSuperadmin();
+    const { user } = await requireAdmin();
     await dbConnect();
     const app = await Application.findByIdAndUpdate(id, { status }, { new: true });
     if (!app) throw new Error('Application not found');
+    
+    await AuditLog.create({
+      action: 'APPLICATION_STATUS_UPDATED',
+      entityType: 'APPLICATION',
+      entityId: app._id,
+      actorId: user._id || user.id,
+      metadata: { status }
+    });
+    
     return app;
   }
 
@@ -151,7 +160,7 @@ export class ApplicationService {
   }
 
   static async deleteApplication(id: string) {
-    const session = await requireSuperadmin();
+    const { user } = await requireAdmin();
     await dbConnect();
 
     const { Submission } = await import('@/models/Submission');
@@ -169,6 +178,7 @@ export class ApplicationService {
       action: 'APPLICATION_DELETED',
       entityType: 'APPLICATION',
       entityId: app._id,
+      actorId: user._id || user.id,
       metadata: { title: app.title }
     });
 

@@ -5,9 +5,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const { user, session } = await requireAdminPanelAccess();
 
   return (
-    <div className="min-h-screen bg-gray-100 flex text-gray-900">
-      <Sidebar userRole={session.role} isReportAdmin={user.reportAdmin} />
-      <main className="flex-1 overflow-auto">
+    <div className="h-screen bg-[#FDFCF7] flex flex-col md:flex-row text-stone-800 font-sans selection:bg-amber-100 selection:text-amber-900 overflow-hidden">
+      <Sidebar userRole={session.role} isReportAdmin={user.reportAdmin} isAdmin={user.isAdmin} />
+      <main className="flex-1 overflow-y-auto bg-[#FDFCF7] relative shadow-inner">
         {children}
       </main>
     </div>

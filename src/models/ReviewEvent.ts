@@ -7,6 +7,7 @@ export interface IReviewEvent extends Document {
   reviewerId: Types.ObjectId;
   previousStatus: ReviewStatus;
   newStatus: ReviewStatus;
+  domainIds?: Types.ObjectId[];
   createdAt: Date;
 }
 
@@ -25,6 +26,7 @@ const ReviewEventSchema = new Schema<IReviewEvent>(
       enum: ['PENDING', 'SHORTLISTED', 'REJECTED', 'REVIEW_LATER'],
       required: true,
     },
+    domainIds: [{ type: Schema.Types.ObjectId, ref: 'Domain' }],
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

@@ -1,51 +1,56 @@
 import Link from 'next/link';
-import { requireSuperadmin } from '@/lib/auth/guards';
+import { requireAdminPanelAccess } from '@/lib/auth/guards';
+import { FileText, Globe, BarChart3, ArrowRight } from 'lucide-react';
+import DashboardCharts from './components/DashboardCharts';
 
 export default async function AdminDashboard() {
-  await requireSuperadmin();
+  const { user, session } = await requireAdminPanelAccess();
+
+  const isSuperadmin = session.role === 'superadmin';
+  const isAdmin = isSuperadmin || user.isAdmin;
+  const isReportAdmin = isAdmin || user.reportAdmin;
 
   const stats = [
-    { name: 'Total Applications', stat: 'View', href: '/admin/applications', icon: '📝' },
-    { name: 'Manage Domains', stat: 'View', href: '/admin/domains', icon: '🏢' },
-    { name: 'Reports & Analytics', stat: 'View', href: '/admin/reports', icon: '📊' },
-  ];
+    { name: 'Total Applications', stat: 'Manage', href: '/admin/applications', icon: FileText, show: true },
+    { name: 'Manage Domains', stat: 'Configure', href: '/admin/domains', icon: Globe, show: isAdmin },
+    { name: 'Reports & Analytics', stat: 'View insights', href: '/admin/reports', icon: BarChart3, show: isReportAdmin },
+  ].filter(s => s.show);
 
   return (
-    <div className="p-8">
-      <div className="md:flex md:items-center md:justify-between mb-8">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight">
-            Admin Dashboard
-          </h2>
-        </div>
+    <div className="p-10 max-w-7xl mx-auto">
+      <div className="mb-10">
+        <h2 className="text-3xl font-bold tracking-tight text-stone-800">
+          Admin Dashboard
+        </h2>
+        <p className="mt-2 text-stone-500">Welcome back. Manage your platform settings and view insights here.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {stats.map((item) => (
-          <Link
-            key={item.name}
-            href={item.href}
-            className="relative overflow-hidden rounded-lg bg-white px-4 pb-12 pt-5 shadow sm:px-6 sm:pt-6 hover:bg-gray-50 transition-colors border border-gray-100"
-          >
-            <dt>
-              <div className="absolute rounded-md bg-blue-500 p-3">
-                <span className="text-white text-xl">{item.icon}</span>
-              </div>
-              <p className="ml-16 truncate text-sm font-medium text-gray-500">{item.name}</p>
-            </dt>
-            <dd className="ml-16 flex items-baseline pb-6 sm:pb-7">
-              <p className="text-2xl font-semibold text-gray-900">{item.stat}</p>
-              <div className="absolute inset-x-0 bottom-0 bg-gray-50 px-4 py-4 sm:px-6">
-                <div className="text-sm">
-                  <span className="font-medium text-blue-600 hover:text-blue-500">
-                    Go to {item.name.toLowerCase()}<span className="sr-only"> {item.name}</span>
-                  </span>
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {stats.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.name}
+              href={item.href}
+              className="group relative overflow-hidden rounded-2xl bg-white p-6 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.05)] border border-[#EBEAE4] hover:shadow-lg hover:shadow-amber-900/5 hover:border-amber-200 transition-all duration-300"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-100 group-hover:bg-amber-100 transition-colors">
+                  <Icon className="h-6 w-6 text-amber-600" />
                 </div>
+                <ArrowRight className="h-5 w-5 text-stone-300 group-hover:text-amber-500 transition-colors transform group-hover:translate-x-1" />
               </div>
-            </dd>
-          </Link>
-        ))}
+              <div>
+                <p className="text-sm font-medium text-stone-500">{item.name}</p>
+                <p className="mt-1 text-2xl font-semibold text-stone-800">{item.stat}</p>
+              </div>
+            </Link>
+          );
+        })}
       </div>
+
+      {/* Analytics Charts */}
+      <DashboardCharts />
     </div>
   );
 }
