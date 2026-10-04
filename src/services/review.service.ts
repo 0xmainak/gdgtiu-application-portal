@@ -29,14 +29,44 @@ export class ReviewService {
   static async markAttendance(submissionId: string, attendance: AttendanceStatus, targetDomainIds?: string[]) {
     const { user, submission } = await this.loadReviewable(submissionId);
 
-    if (submission.status !== 'SHORTLISTED') {
+    // To check if they are shortlisted, either global status is SHORTLISTED
+    // or at least one of the target domains is SHORTLISTED.
+    const isGlobalShortlisted = submission.status === 'SHORTLISTED';
+    const hasShortlistedDomain = submission.domainReviews?.some(r => r.status === 'SHORTLISTED' && (!targetDomainIds || targetDomainIds.includes(r.domainId.toString())));
+    
+    if (!isGlobalShortlisted && !hasShortlistedDomain) {
       throw new Error('Attendance can only be marked for shortlisted applicants.');
     }
 
     const previous = submission.attendance ?? 'NOT_MARKED';
-    submission.attendance = attendance;
     submission.attendanceMarkedBy = user._id || user.id;
     submission.attendanceMarkedAt = new Date();
+    
+    // Initialize domainReviews if needed
+    if (!submission.domainReviews) submission.domainReviews = [];
+    const existingDomains = new Set(submission.domainReviews.map(r => r.domainId.toString()));
+    for (const d of (submission.domainIds || [])) {
+      if (!existingDomains.has(d.toString())) {
+        submission.domainReviews.push({ domainId: d, status: submission.status, attendance: submission.attendance });
+      }
+    }
+
+    const targets = targetDomainIds && targetDomainIds.length > 0
+      ? targetDomainIds
+      : (submission.domainIds || []).map(d => d.toString());
+
+    for (const dId of targets) {
+      const idx = submission.domainReviews.findIndex(r => r.domainId.toString() === dId);
+      if (idx !== -1) {
+        submission.domainReviews[idx].attendance = attendance;
+      }
+    }
+    
+    // Also update global fallback if no target specified or if all domains are marked
+    if (!targetDomainIds || targetDomainIds.length === 0) {
+      submission.attendance = attendance;
+    }
+
     await submission.save();
 
     await AuditLog.create({
@@ -56,14 +86,39 @@ export class ReviewService {
     const oldStatus = submission.status;
     const oldVersion = submission.reviewVersion;
 
+    const domainReviews = submission.domainReviews || [];
+    const existingDomains = new Set(domainReviews.map(r => r.domainId.toString()));
+    for (const d of (submission.domainIds || [])) {
+      if (!existingDomains.has(d.toString())) {
+        domainReviews.push({ domainId: d, status: submission.status, attendance: submission.attendance });
+      }
+    }
+
+    const targets = targetDomainIds && targetDomainIds.length > 0
+      ? targetDomainIds
+      : (submission.domainIds || []).map(d => d.toString());
+
+    for (const dId of targets) {
+      const idx = domainReviews.findIndex(r => r.domainId.toString() === dId);
+      if (idx !== -1) {
+        domainReviews[idx].status = newStatus;
+      }
+    }
+
+    const setOps: any = {
+      domainReviews,
+      reviewedBy: user._id || user.id,
+      reviewedAt: new Date(),
+    };
+
+    if (!targetDomainIds || targetDomainIds.length === 0) {
+      setOps.status = newStatus;
+    }
+
     const updated = await Submission.findOneAndUpdate(
       { _id: submissionId, reviewVersion: oldVersion },
       { 
-        $set: { 
-          status: newStatus,
-          reviewedBy: user._id || user.id,
-          reviewedAt: new Date(),
-        },
+        $set: setOps,
         $inc: { reviewVersion: 1 }
       },
       { new: true }

@@ -20,6 +20,11 @@ export interface ISubmission extends Document {
   attendance: AttendanceStatus;
   attendanceMarkedBy?: Types.ObjectId;
   attendanceMarkedAt?: Date;
+  domainReviews?: {
+    domainId: Types.ObjectId;
+    status: ReviewStatus;
+    attendance: AttendanceStatus;
+  }[];
   submittedAt: Date;
   updatedAt: Date;
 }
@@ -48,6 +53,21 @@ const SubmissionSchema = new Schema<ISubmission>(
     attendance: { type: String, enum: ['NOT_MARKED', 'ATTENDED', 'NO_SHOW'], default: 'NOT_MARKED' },
     attendanceMarkedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     attendanceMarkedAt: { type: Date },
+    domainReviews: [
+      {
+        domainId: { type: Schema.Types.ObjectId, ref: 'Domain', required: true },
+        status: {
+          type: String,
+          enum: ['PENDING', 'SHORTLISTED', 'REJECTED', 'REVIEW_LATER'],
+          default: 'PENDING',
+        },
+        attendance: {
+          type: String,
+          enum: ['NOT_MARKED', 'ATTENDED', 'NO_SHOW'],
+          default: 'NOT_MARKED',
+        },
+      },
+    ],
     submittedAt: { type: Date, default: Date.now },
   },
   { timestamps: true }

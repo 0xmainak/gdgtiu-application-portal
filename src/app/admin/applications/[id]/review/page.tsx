@@ -25,6 +25,14 @@ const getDomainStatuses = (sub: any) => {
   const statuses: Record<string, string> = {};
   const attendances: Record<string, string> = {};
 
+  if (sub.domainReviews) {
+    for (const r of sub.domainReviews) {
+      const dIdStr = typeof r.domainId === 'object' ? r.domainId._id || r.domainId : r.domainId;
+      statuses[dIdStr] = r.status;
+      attendances[dIdStr] = r.attendance;
+    }
+  }
+
   if (sub.history) {
     for (const log of sub.history) {
       if (!log.metadata?.domainIds) continue;

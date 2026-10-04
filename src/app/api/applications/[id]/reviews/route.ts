@@ -21,22 +21,59 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
 
     const query: any = { applicationId: id };
-    if (status !== 'ALL') {
-      query.status = status;
+
+    const allowed = await permissions.getReviewableDomainIds(user, session);
+    const scopedDomains = allowed 
+      ? (domainId ? allowed.filter(d => d === domainId) : allowed)
+      : (domainId ? [domainId] : null);
+
+    if (scopedDomains) {
+      query.domainIds = { $in: scopedDomains };
     }
 
-    // Interview attendance (submissions created before this feature have no value = not marked)
-    const attendance = url.searchParams.get('attendance');
-    if (attendance === 'ATTENDED' || attendance === 'NO_SHOW') query.attendance = attendance;
-    else if (attendance === 'NOT_MARKED') query.attendance = { $nin: ['ATTENDED', 'NO_SHOW'] };
+    if (status !== 'ALL') {
+      if (scopedDomains && scopedDomains.length > 0) {
+        query.$or = scopedDomains.map(dId => ({
+          $or: [
+            { domainReviews: { $elemMatch: { domainId: dId, status } } },
+            { domainReviews: { $not: { $elemMatch: { domainId: dId } } }, status }
+          ]
+        }));
+      } else {
+        query.$or = [
+          { domainReviews: { $elemMatch: { status } } },
+          { status }
+        ];
+      }
+    }
 
-    // Team members only see applicants who picked one of their teams
-    const allowed = await permissions.getReviewableDomainIds(user, session);
-    if (allowed) {
-      const scoped = domainId ? allowed.filter((d) => d === domainId) : allowed;
-      query.domainIds = { $in: scoped };
-    } else if (domainId) {
-      query.domainIds = domainId;
+    const attendance = url.searchParams.get('attendance');
+    if (attendance) {
+      const isNotMarked = attendance === 'NOT_MARKED';
+      const targetAtt = isNotMarked ? { $nin: ['ATTENDED', 'NO_SHOW'] } : attendance;
+      
+      const attQuery = scopedDomains && scopedDomains.length > 0 
+        ? {
+            $or: scopedDomains.map(dId => ({
+              $or: [
+                { domainReviews: { $elemMatch: { domainId: dId, attendance: targetAtt } } },
+                { domainReviews: { $not: { $elemMatch: { domainId: dId } } }, attendance: targetAtt }
+              ]
+            }))
+          }
+        : {
+            $or: [
+              { domainReviews: { $elemMatch: { attendance: targetAtt } } },
+              { attendance: targetAtt }
+            ]
+          };
+
+      if (query.$or) {
+        query.$and = [ { $or: query.$or }, attQuery ];
+        delete query.$or;
+      } else {
+        Object.assign(query, attQuery);
+      }
     }
 
     await import('@/models/Domain');
