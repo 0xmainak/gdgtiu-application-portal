@@ -98,7 +98,7 @@ export default function DashboardCharts() {
                         return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />;
                       })}
                     </Pie>
-                    <RechartsTooltip formatter={(value: any) => [`${value} applicants`, 'Count']} />
+                    <RechartsTooltip formatter={(value: any, name: any) => [`${value} applicants`, name]} />
                     <Legend layout="horizontal" verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', paddingBottom: '10px' }} />
                   </PieChart>
                 </ResponsiveContainer>
@@ -127,7 +127,7 @@ export default function DashboardCharts() {
                         <Cell key={`cell-${index}`} fill={entry.fill} />
                       ))}
                     </Pie>
-                    <RechartsTooltip formatter={(value: any) => [`${value} applicants`, 'Count']} />
+                    <RechartsTooltip formatter={(value: any, name: any) => [`${value} applicants`, name]} />
                     <Legend layout="horizontal" verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', paddingBottom: '10px' }} />
                   </PieChart>
                 </ResponsiveContainer>
