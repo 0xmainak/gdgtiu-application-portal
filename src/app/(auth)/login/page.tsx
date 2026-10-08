@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { clearCurrentUser } from '@/hooks/use-current-user';
 import { readError, safeNext } from '@/lib/client';
 
 function LoginForm() {
@@ -34,6 +35,16 @@ function LoginForm() {
       const data = await res.json();
       if (data.redirect) {
         router.push(data.redirect);
+        return;
+      }
+
+      if (data.bypassed) {
+        clearCurrentUser();
+        if (!data.onboardingCompleted) {
+          router.push(next ? `/onboarding?next=${encodeURIComponent(next)}` : '/onboarding');
+        } else {
+          router.push(next ?? '/admin/applications');
+        }
         return;
       }
 

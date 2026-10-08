@@ -29,6 +29,10 @@ export async function POST(request: Request) {
 
     const result = await AuthService.sendOtp(email);
 
+    if ('bypassed' in result && result.bypassed) {
+      return NextResponse.json({ success: true, bypassed: true, onboardingCompleted: result.onboardingCompleted });
+    }
+
     return NextResponse.json({ success: true, debugOtp: result.debugOtp });
   } catch (error: any) {
     console.error('OTP Send error:', error);

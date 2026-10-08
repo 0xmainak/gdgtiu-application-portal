@@ -2,6 +2,7 @@ import dbConnect from '@/lib/db/mongoose';
 import { User } from '@/models/User';
 import { generateOTP, storeOTP, verifyOTP } from '@/lib/auth/otp';
 import { createSession } from '@/lib/auth/session';
+import { DomainMembership } from '@/models/DomainMembership';
 import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -9,6 +10,45 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 export class AuthService {
   static async sendOtp(email: string) {
     const emailNormalized = email.toLowerCase().trim();
+    
+    const emailVerification = (process.env.EMAIL_VERIFICATION || 'true').trim().toLowerCase() === 'true';
+
+    let needsOtp = true;
+    if (!emailVerification) {
+      await dbConnect();
+      const user = await User.findOne({ emailNormalized });
+      if (user) {
+        if (user.isAdmin || user.reportAdmin) {
+          needsOtp = true;
+        } else {
+          const membership = await DomainMembership.findOne({ userId: user._id });
+          needsOtp = !!membership;
+        }
+      } else {
+        needsOtp = false;
+      }
+    }
+
+    if (!needsOtp) {
+      await dbConnect();
+      let user = await User.findOne({ emailNormalized });
+      if (!user) {
+        user = await User.create({
+          email: email.trim(),
+          emailNormalized,
+          onboardingCompleted: false,
+        });
+      }
+
+      await createSession({
+        userId: user.id,
+        email: user.emailNormalized,
+        role: 'user'
+      });
+
+      return { success: true, bypassed: true, onboardingCompleted: user.onboardingCompleted };
+    }
+
     const otp = generateOTP();
 
     await storeOTP(emailNormalized, otp);
